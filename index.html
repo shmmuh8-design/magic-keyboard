@@ -150,7 +150,8 @@ setInterval(status, 3000);
 // الخلفيات
 const SC = [.85, 1, 1.15, 1.3], SCN = ['صغير', 'وسط', 'كبير', 'كبير جدًا'];
 async function renderThemes(){
-  const cur = +(await get('theme') || 0), fs = +(await get('fontSize') ?? 1), kh = +(await get('kbHeight') ?? 1);
+  const num = (v, d) => (v == null || v === '' || isNaN(+v)) ? d : +v;
+  const cur = num(await get('theme'), 0), fs = num(await get('fontSize'), 1), kh = num(await get('kbHeight'), 1);
   const seg = (id, key, v) => { $(id).innerHTML = SCN.map((n, i) => `<button class="${i === v ? 'on' : ''}" data-k="${key}" data-v="${i}">${n}</button>`).join(''); };
   seg('segFont', 'fontSize', isNaN(fs) ? 1 : fs); seg('segKb', 'kbHeight', isNaN(kh) ? 1 : kh);
   $('themes').innerHTML = THEMES.map((t, i) => `<div class="th${i === cur ? ' on' : ''}" data-i="${i}" style="background:linear-gradient(135deg,${t[0]},${t[1]});color:${t[2] ? '#222' : '#fff'}">${i === cur ? '✓ ' : ''}${t[3]}</div>`).join('');
