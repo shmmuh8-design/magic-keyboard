@@ -1,0 +1,7 @@
+{
+  "appId": "com.techlights.magickeyboard",
+  "appName": "الكيبورد السحري",
+  "webDir": "www",
+  "backgroundColor": "#120a2e",
+  "android": { "backgroundColor": "#120a2e", "adjustMarginsForEdgeToEdge": "force" }
+}

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2b1470">
+<title>الكيبورد السحري</title>
+<style>
+:root{--bg:#120a2e;--card:rgba(255,255,255,.08);--line:rgba(255,255,255,.14);--ink:#fff;--mute:#c8c0ea;--acc:#ffd166}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Segoe UI",Tahoma,sans-serif;min-height:100%}
+body{background:radial-gradient(120% 60% at 80% -10%,#6a11cb 0%,transparent 60%),radial-gradient(100% 60% at 0% 10%,#2575fc55 0%,transparent 60%),var(--bg);background-attachment:fixed;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 96px)}
+h1{font-size:30px;margin:6px 0 2px;line-height:1.15}
+h2{font-size:20px;margin:0 0 10px}
+p{margin:0 0 10px;color:var(--mute)}
+.hero{display:flex;gap:14px;align-items:center;margin-bottom:16px}
+.logo{width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,#6a11cb,#2575fc);display:grid;place-items:center;font-size:34px;box-shadow:0 10px 30px #6a11cb66;flex:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:14px;backdrop-filter:blur(8px)}
+.step{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.step:last-child{border:0}
+.num{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);font-weight:700;flex:none}
+.num.ok{background:#2ecc71}
+.step b{display:block}.step small{color:var(--mute)}
+.step .go{margin-inline-start:auto}
+button,.btn{font:inherit;border:0;border-radius:14px;padding:11px 16px;background:linear-gradient(135deg,#ffd166,#ff9f43);color:#2b1470;font-weight:700;cursor:pointer;min-height:44px}
+button.ghost{background:rgba(255,255,255,.14);color:#fff}
+button:disabled{opacity:.5}
+input,textarea{width:100%;font:inherit;font-size:16px;color:#fff;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:14px;padding:12px 14px;outline:none}
+input:focus,textarea:focus{border-color:var(--acc)}
+textarea{min-height:90px;resize:vertical}
+.themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.th{height:74px;border-radius:16px;display:grid;place-items:center;font-weight:700;border:3px solid transparent;cursor:pointer}
+.th.on{border-color:#fff;box-shadow:0 0 0 3px #ffd16688}
+.kb{border-radius:18px;padding:10px 6px;margin-top:12px}
+.kb .r{display:flex;gap:4px;margin:4px 0}
+.kb .r span{flex:1;height:34px;border-radius:8px;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:15px}
+.links .row{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.links .ic{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:20px;flex:none}
+.links input{direction:ltr;text-align:left}
+.item{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:14px;background:rgba(255,255,255,.07);margin-bottom:8px}
+.item .t{flex:1;white-space:pre-wrap;word-break:break-word;unicode-bidi:plaintext}
+.item button{padding:6px 10px;min-height:36px;font-size:14px}
+.empty{text-align:center;color:var(--mute);padding:18px}
+.tabs{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;background:rgba(20,12,50,.92);border:1px solid var(--line);border-radius:22px;padding:6px;backdrop-filter:blur(14px);z-index:5}
+.tabs button{flex:1;background:none;color:var(--mute);padding:6px 2px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;border-radius:16px}
+.tabs button i{font-style:normal;font-size:21px}
+.tabs button.on{background:rgba(255,255,255,.12);color:#fff}
+.pg{display:none}.pg.on{display:block;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:#fff;color:#2b1470;font-weight:700;padding:10px 18px;border-radius:99px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.foot{text-align:center;color:var(--mute);font-size:13px;margin-top:10px}
+.foot a{color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="pg on" id="pg-home">
+  <div class="hero"><div class="logo">⌨️</div><div><h1>الكيبورد السحري</h1><p>عربي وإنجليزي، حافظة، مفكرة، ترجمة، وخلفيات ملوّنة ✨</p></div></div>
+  <div class="card">
+    <h2>فعّل الكيبورد في 3 خطوات</h2>
+    <div class="step"><div class="num" id="s1">1</div><div><b>شغّل «الكيبورد السحري»</b><small>من إعدادات لوحات المفاتيح</small></div><button class="go" id="bSettings">فتح</button></div>
+    <div class="step"><div class="num" id="s2">2</div><div><b>اختره كلوحة المفاتيح</b><small>من قائمة اختيار لوحة المفاتيح</small></div><button class="go" id="bPicker">اختيار</button></div>
+    <div class="step"><div class="num" id="s3">3</div><div><b>جرّبه هنا 👇</b><small>اكتب أي شي</small></div></div>
+    <textarea id="test" placeholder="اكتب هنا وجرّب الكيبورد…"></textarea>
+  </div>
+  <div class="card">
+    <h2>شريط الأدوات في الكيبورد</h2>
+    <p>⌨️ الحروف · 📋 الحافظة · 📝 المفكرة · 🌐 الترجمة · 🔗 حساباتي · 😊 إيموجي · 🎨 الخلفيات</p>
+    <p>🌐 في الصف الأخير يبدّل بين العربي والإنجليزي، و«123» للأرقام والرموز.</p>
+  </div>
+  <div class="card">
+    <h2>خصوصيتك 🔒</h2>
+    <p>الكيبورد ما يحفظ ولا يرسل أي شي تكتبه. الحافظة والملاحظات محفوظة في جوالك بس، وما ينحفظ شي من خانات كلمات السر. الترجمة ترسل النص فقط لما تضغط «ترجم» بنفسك.</p>
+  </div>
+  <div class="foot">تطبيقات عُمانية · <a href="privacy.html">سياسة الخصوصية</a></div>
+</section>
+
+<section class="pg" id="pg-themes">
+  <h1>🎨 الخلفيات</h1><p>اختر الخلفية اللي تعجبك، وتتغير في الكيبورد على طول.</p>
+  <div class="themes" id="themes"></div>
+  <div class="kb" id="kbPrev"></div>
+</section>
+
+<section class="pg" id="pg-links">
+  <h1>🔗 حساباتي</h1><p>اكتب اسم المستخدم أو الرقم. في الكيبورد اضغط الأيقونة يرسل رابطك، واضغط مطوّل يفتحه.</p>
+  <div class="card links" id="links"></div>
+  <button id="saveLinks" style="width:100%">💾 حفظ الحسابات</button>
+</section>
+
+<section class="pg" id="pg-notes">
+  <h1>📝 المفكرة</h1><p>ملاحظاتك تظهر في الكيبورد، اضغط عليها وتنكتب في أي محادثة.</p>
+  <div class="card"><textarea id="noteIn" placeholder="اكتب ملاحظة جديدة…"></textarea><div style="margin-top:10px"><button id="addNote" style="width:100%">➕ إضافة الملاحظة</button></div></div>
+  <div id="notes"></div>
+</section>
+
+<section class="pg" id="pg-clips">
+  <h1>📋 الحافظة</h1><p>أي نص تنسخه والكيبورد شغّال يتحفظ هنا تلقائيًا (آخر 40).</p>
+  <div class="card switch"><div><b>الحفظ التلقائي</b><br><small style="color:var(--mute)">ما يحفظ أبدًا من خانات كلمات السر</small></div><button class="ghost" id="clipAuto">مفعّل ✅</button></div>
+  <div id="clips"></div>
+  <button class="ghost" id="clearClips" style="width:100%;margin-top:6px">🗑️ مسح الحافظة</button>
+</section>
+
+<nav class="tabs">
+  <button class="on" data-p="home"><i>⌨️</i>الرئيسية</button>
+  <button data-p="themes"><i>🎨</i>الخلفيات</button>
+  <button data-p="links"><i>🔗</i>حساباتي</button>
+  <button data-p="notes"><i>📝</i>المفكرة</button>
+  <button data-p="clips"><i>📋</i>الحافظة</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+// نفس ترتيب الخلفيات في MagicKeyboardService.java
+const THEMES = [['#6A11CB','#2575FC',0,'بنفسجي سحري'],['#FF512F','#DD2476',0,'غروب'],['#00C6FF','#0072FF',0,'بحر'],['#11998E','#38EF7D',0,'نعناع'],['#F7971E','#FFD200',1,'ذهبي'],['#0F2027','#2C5364',0,'ليل'],['#EE9CA7','#FFDDE1',1,'وردي'],['#41295A','#2F0743',0,'فضاء'],['#FF9966','#FF5E62',0,'خوخي'],['#134E5E','#71B280',0,'زمرد'],['#C471F5','#FA71CD',0,'لافندر'],['#232526','#414345',0,'أسود']];
+const SOCIAL = [['wa','🟢','واتساب','رقمك مع رمز الدولة 968…'],['ig','📸','إنستغرام','اسم المستخدم'],['x','✖️','إكس','اسم المستخدم'],['tt','🎵','تيك توك','اسم المستخدم'],['sc','👻','سناب شات','اسم المستخدم'],['fb','📘','فيسبوك','اسم الصفحة'],['yt','▶️','يوتيوب','اسم القناة'],['web','🌐','موقعي','example.com']];
+const $ = id => document.getElementById(id);
+const CAP = window.Capacitor, NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
+const KB = NATIVE && CAP.registerPlugin ? CAP.registerPlugin('MagicKb') : null;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function get(k){ if(KB){ try{ return (await KB.get({key:k})).value; }catch(e){ return null; } } try{ return localStorage.getItem('mk_'+k); }catch(e){ return null; } }
+async function set(k, v){ v = String(v); if(KB){ try{ await KB.set({key:k, value:v}); }catch(e){} return; } try{ localStorage.setItem('mk_'+k, v); }catch(e){} }
+async function arr(k){ try{ return JSON.parse(await get(k) || '[]') || []; }catch(e){ return []; } }
+function toast(t){ const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 1800); }
+
+function show(p){
+  document.querySelectorAll('.pg').forEach(s => s.classList.toggle('on', s.id === 'pg-' + p));
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  ({themes:renderThemes, links:renderLinks, notes:renderNotes, clips:renderClips, home:status})[p]?.();
+  window.scrollTo(0, 0);
+}
+window.mkOpen = show;
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(b) show(b.dataset.p); });
+
+// التفعيل
+async function status(){
+  if(!KB) return;
+  try{ const s = await KB.status(); $('s1').classList.toggle('ok', s.enabled); $('s1').textContent = s.enabled ? '✓' : '1'; $('s2').classList.toggle('ok', s.selected); $('s2').textContent = s.selected ? '✓' : '2'; }catch(e){}
+}
+$('bSettings').onclick = () => KB ? KB.openSettings() : toast('افتح التطبيق على جوال أندرويد');
+$('bPicker').onclick = () => KB ? KB.picker() : toast('افتح التطبيق على جوال أندرويد');
+document.addEventListener('visibilitychange', () => { if(!document.hidden) status(); });
+setInterval(status, 3000);
+
+// الخلفيات
+async function renderThemes(){
+  const cur = +(await get('theme') || 0);
+  $('themes').innerHTML = THEMES.map((t, i) => `<div class="th${i === cur ? ' on' : ''}" data-i="${i}" style="background:linear-gradient(135deg,${t[0]},${t[1]});color:${t[2] ? '#222' : '#fff'}">${i === cur ? '✓ ' : ''}${t[3]}</div>`).join('');
+  const t = THEMES[cur], rows = [['ض','ص','ث','ق','ف','غ','ع','ه','خ','ح','ج'],['ش','س','ي','ب','ل','ا','ت','ن','م','ك','ط'],['ئ','ء','ؤ','ر','لا','ى','ة','و','ز','ظ','⌫']];
+  $('kbPrev').style.background = `linear-gradient(135deg,${t[0]},${t[1]})`;
+  $('kbPrev').style.color = t[2] ? '#222' : '#fff';
+  $('kbPrev').innerHTML = '<div class="r" style="justify-content:space-around;font-size:18px"><span style="background:none">⌨️</span><span style="background:none">📋</span><span style="background:none">📝</span><span style="background:none">🌐</span><span style="background:none">🔗</span><span style="background:none">😊</span><span style="background:none">🎨</span></div>' + rows.map(r => '<div class="r">' + r.map(k => `<span>${k}</span>`).join('') + '</div>').join('');
+}
+$('themes').addEventListener('click', async e => { const d = e.target.closest('.th'); if(!d) return; await set('theme', d.dataset.i); renderThemes(); toast('تغيّرت الخلفية ✨'); });
+
+// الحسابات
+async function renderLinks(){
+  let L = {}; try{ L = JSON.parse(await get('links') || '{}') || {}; }catch(e){}
+  $('links').innerHTML = SOCIAL.map(s => `<div class="row"><div class="ic">${s[1]}</div><input id="ln_${s[0]}" placeholder="${esc(s[2] + ' — ' + s[3])}" value="${esc(L[s[0]] || '')}" ${s[0] === 'wa' ? 'inputmode="tel"' : ''} autocomplete="off" autocapitalize="off"></div>`).join('');
+}
+$('saveLinks').onclick = async () => { const L = {}; SOCIAL.forEach(s => { const v = $('ln_' + s[0]).value.trim(); if(v) L[s[0]] = v; }); await set('links', JSON.stringify(L)); toast('انحفظت حساباتك ✅'); };
+
+// المفكرة
+async function renderNotes(){
+  const a = await arr('notes');
+  $('notes').innerHTML = a.length ? a.map((n, i) => `<div class="item"><div class="t">${esc(n)}</div><button class="ghost" data-d="${i}">🗑️</button></div>`).join('') : '<div class="empty">ما عندك ملاحظات للحين 📝</div>';
+}
+$('addNote').onclick = async () => { const v = $('noteIn').value.trim(); if(!v) return; const a = await arr('notes'); a.unshift(v); await set('notes', JSON.stringify(a.slice(0, 200))); $('noteIn').value = ''; renderNotes(); toast('انضافت الملاحظة ✅'); };
+$('notes').addEventListener('click', async e => { const b = e.target.closest('[data-d]'); if(!b) return; const a = await arr('notes'); a.splice(+b.dataset.d, 1); await set('notes', JSON.stringify(a)); renderNotes(); });
+
+// الحافظة
+async function renderClips(){
+  const a = await arr('clips');
+  $('clips').innerHTML = a.length ? a.map((n, i) => `<div class="item"><div class="t">${esc(n)}</div><button class="ghost" data-c="${i}">نسخ</button><button class="ghost" data-d="${i}">🗑️</button></div>`).join('') : '<div class="empty">انسخ أي نص والكيبورد شغّال، وبيظهر هنا ✨</div>';
+  const on = (await get('clipAuto')) !== 'false';
+  $('clipAuto').textContent = on ? 'مفعّل ✅' : 'متوقف ⏸️';
+}
+$('clips').addEventListener('click', async e => {
+  const a = await arr('clips');
+  const c = e.target.closest('[data-c]'); if(c){ try{ await navigator.clipboard.writeText(a[+c.dataset.c]); toast('انسخ ✅'); }catch(x){} return; }
+  const d = e.target.closest('[data-d]'); if(d){ a.splice(+d.dataset.d, 1); await set('clips', JSON.stringify(a)); renderClips(); }
+});
+$('clipAuto').onclick = async () => { const on = (await get('clipAuto')) !== 'false'; await set('clipAuto', on ? 'false' : 'true'); renderClips(); };
+$('clearClips').onclick = async () => { await set('clips', '[]'); renderClips(); toast('انمسحت الحافظة'); };
+
+// فتح صفحة طلبها الكيبورد
+(async () => { status(); if(KB){ try{ const r = await KB.page(); if(r && r.page) show(r.page); }catch(e){} } })();
+}
+</script>
+</body>
+</html>
