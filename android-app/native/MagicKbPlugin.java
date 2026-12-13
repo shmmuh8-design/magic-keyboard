@@ -48,7 +48,7 @@ public class MagicKbPlugin extends Plugin {
     public void get(PluginCall call) {
         String key = call.getString("key", "");
         JSObject r = new JSObject();
-        if ("theme".equals(key)) r.put("value", String.valueOf(sp().getInt("theme", 0)));
+        if ("theme".equals(key) || "fontSize".equals(key) || "kbHeight".equals(key)) r.put("value", String.valueOf(sp().getInt(key, "theme".equals(key) ? 0 : 1)));
         else if ("clipAuto".equals(key)) r.put("value", String.valueOf(sp().getBoolean("clipAuto", true)));
         else r.put("value", sp().getString(key, null));
         call.resolve(r);
@@ -59,7 +59,7 @@ public class MagicKbPlugin extends Plugin {
         String key = call.getString("key", "");
         String val = call.getString("value", "");
         SharedPreferences.Editor e = sp().edit();
-        if ("theme".equals(key)) { try { e.putInt("theme", Integer.parseInt(val)); } catch (Exception ignored) { } }
+        if ("theme".equals(key) || "fontSize".equals(key) || "kbHeight".equals(key)) { try { e.putInt(key, Integer.parseInt(val)); } catch (Exception ignored) { } }
         else if ("clipAuto".equals(key)) e.putBoolean("clipAuto", "true".equals(val));
         else e.putString(key, val);
         e.apply();

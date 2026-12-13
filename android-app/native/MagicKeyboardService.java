@@ -94,6 +94,11 @@ public class MagicKeyboardService extends InputMethodService {
     ClipboardManager cm;
     ClipboardManager.OnPrimaryClipChangedListener clipListener;
 
+    static final float[] SCALES = {0.85f, 1f, 1.15f, 1.3f};
+    static final String[] SCALE_NAMES = {"صغير", "وسط", "كبير", "كبير جدًا"};
+    float fs() { return SCALES[Math.max(0, Math.min(3, sp.getInt("fontSize", 1)))]; }
+    float kh() { return SCALES[Math.max(0, Math.min(3, sp.getInt("kbHeight", 1)))]; }
+
     int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
 
     @Override
@@ -151,7 +156,7 @@ public class MagicKeyboardService extends InputMethodService {
         root.addView(toolbar());
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(232)));
+        root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(232 * kh())));
         if (mode == 0) keys();
         else if (mode == 1) clipsPanel();
         else if (mode == 2) notesPanel();
@@ -159,6 +164,7 @@ public class MagicKeyboardService extends InputMethodService {
         else if (mode == 4) socialPanel();
         else if (mode == 5) themesPanel();
         else if (mode == 6) emojiPanel();
+        else if (mode == 7) fontsPanel();
     }
 
     int txt() { return dark ? 0xFF222222 : Color.WHITE; }
@@ -185,11 +191,11 @@ public class MagicKeyboardService extends InputMethodService {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        String[] icons = {"⌨️", "📋", "📝", "🌐", "🔗", "😊", "🎨"};
-        final int[] modes = {0, 1, 2, 3, 4, 6, 5};
+        String[] icons = {"⌨️", "📋", "📝", "🌐", "🔗", "😊", "✍️", "🎨"};
+        final int[] modes = {0, 1, 2, 3, 4, 6, 7, 5};
         for (int i = 0; i < icons.length; i++) {
             final int m = modes[i];
-            TextView b = btn(icons[i], 19, mode == m ? (dark ? 0x55000000 : 0x55FFFFFF) : 0x00000000);
+            TextView b = btn(icons[i], 18, mode == m ? (dark ? 0x55000000 : 0x55FFFFFF) : 0x00000000);
             b.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { tap(v); mode = m; rebuild(); }
             });
@@ -238,9 +244,9 @@ public class MagicKeyboardService extends InputMethodService {
     }
 
     void addKey(LinearLayout row, final String label, float weight, int color, int hh, final String action) {
-        final TextView k = btn(label, action == null ? 21 : (label.length() > 3 ? 14 : 18), color);
+        final TextView k = btn(label, (action == null ? 21 : (label.length() > 3 ? 14 : 18)) * fs(), color);
         if (action == null) k.setTypeface(Typeface.DEFAULT);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(hh - 6), weight);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp((hh - 6) * kh()), weight);
         lp.setMargins(dp(2), dp(3), dp(2), dp(3));
         row.addView(k, lp);
         if ("DEL".equals(action)) {
@@ -598,7 +604,16 @@ public class MagicKeyboardService extends InputMethodService {
 
     // ---------------- الخلفيات ----------------
     void themesPanel() {
-        LinearLayout list = panel("🎨 اختر خلفيتك");
+        LinearLayout list = panel("🎨 المظهر");
+        sizeRow(list, "🔠 حجم الخط", "fontSize");
+        sizeRow(list, "📏 حجم الكيبورد", "kbHeight");
+        TextView tt = new TextView(this);
+        tt.setText("الخلفيات");
+        tt.setTextColor(txt());
+        tt.setTypeface(Typeface.DEFAULT_BOLD);
+        tt.setGravity(Gravity.RIGHT);
+        tt.setPadding(dp(8), dp(6), dp(8), dp(2));
+        list.addView(tt);
         int cur = sp.getInt("theme", 0);
         LinearLayout row = null;
         for (int i = 0; i < THEMES.length; i++) {
@@ -619,6 +634,115 @@ public class MagicKeyboardService extends InputMethodService {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(52), 1);
             lp.setMargins(dp(4), dp(4), dp(4), dp(4));
             row.addView(b, lp);
+        }
+    }
+
+    void sizeRow(LinearLayout list, String title, final String key) {
+        TextView t = new TextView(this);
+        t.setText(title);
+        t.setTextColor(txt());
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        t.setGravity(Gravity.RIGHT);
+        t.setPadding(dp(8), dp(2), dp(8), 0);
+        list.addView(t);
+        LinearLayout row = hrow();
+        list.addView(row);
+        int cur = sp.getInt(key, 1);
+        for (int i = 0; i < SCALES.length; i++) {
+            final int idx = i;
+            TextView b = action(row, (i == cur ? "✓ " : "") + SCALE_NAMES[i], new View.OnClickListener() {
+                @Override public void onClick(View v) { sp.edit().putInt(key, idx).apply(); rebuild(); }
+            });
+            if (i == cur) b.setBackground(pill(dark ? 0x99FFFFFF : 0x66FFFFFF, 9));
+        }
+    }
+
+    // ---------------- الخطوط المزخرفة ----------------
+    static final String[] FONT_NAMES = {"𝐁𝐨𝐥𝐝 عريض", "𝓢𝓬𝓻𝓲𝓹𝓽 مزخرف", "𝔻𝕠𝕦𝕓𝕝𝕖 مفرّغ", "𝕱𝖗𝖆𝖐𝖙𝖚𝖗 قوطي", "𝙼𝚘𝚗𝚘 آلة كاتبة",
+            "Ⓒⓘⓡⓒⓛⓔ دوائر", "𝘐𝘵𝘢𝘭𝘪𝘤 مائل", "عـــربـــي ممدود", "عَّرَّبَّيَّ مشكّل", "꧁ إطار ملكي ꧂", "★彡 نجوم 彡★",
+            "『 أقواس 』", "♡ قلوب ♡", "𓆩 فراشة 𓆪", "⚡ برق ⚡"};
+
+    static String mapLatin(String s, int A, int a, int d, int[][] exc) {
+        StringBuilder b = new StringBuilder();
+        int i = 0;
+        while (i < s.length()) {
+            int c = s.codePointAt(i);
+            i += Character.charCount(c);
+            int o = c;
+            if (exc != null) for (int[] e : exc) if (e[0] == c) { o = e[1]; break; }
+            if (o == c) {
+                if (c >= 'A' && c <= 'Z' && A > 0) o = A + (c - 'A');
+                else if (c >= 'a' && c <= 'z' && a > 0) o = a + (c - 'a');
+                else if (c >= '0' && c <= '9' && d > 0) o = d + (c - '0');
+            }
+            b.appendCodePoint(o);
+        }
+        return b.toString();
+    }
+
+    static boolean arLetter(char c) { return c >= 0x0621 && c <= 0x064A; }
+    static boolean joinsNext(char c) { return arLetter(c) && "اأإآدذرزوؤءةى".indexOf(c) < 0; }
+
+    static String styled(int st, String s) {
+        switch (st) {
+            case 0: return mapLatin(s, 0x1D400, 0x1D41A, 0x1D7CE, null);
+            case 1: return mapLatin(s, 0x1D4D0, 0x1D4EA, 0x1D7CE, null);
+            case 2: return mapLatin(s, 0x1D538, 0x1D552, 0x1D7D8, new int[][]{{'C', 0x2102}, {'H', 0x210D}, {'N', 0x2115}, {'P', 0x2119}, {'Q', 0x211A}, {'R', 0x211D}, {'Z', 0x2124}});
+            case 3: return mapLatin(s, 0x1D56C, 0x1D586, 0x1D7CE, null);
+            case 4: return mapLatin(s, 0x1D670, 0x1D68A, 0x1D7F6, null);
+            case 5: return mapLatin(s, 0x24B6, 0x24D0, 0, new int[][]{{'0', 0x24EA}, {'1', 0x2460}, {'2', 0x2461}, {'3', 0x2462}, {'4', 0x2463}, {'5', 0x2464}, {'6', 0x2465}, {'7', 0x2466}, {'8', 0x2467}, {'9', 0x2468}});
+            case 6: return mapLatin(s, 0x1D434, 0x1D44E, 0, new int[][]{{'h', 0x210E}});
+            case 7: {
+                StringBuilder b = new StringBuilder();
+                for (int i = 0; i < s.length(); i++) {
+                    char c = s.charAt(i);
+                    b.append(c);
+                    if (joinsNext(c) && i + 1 < s.length() && arLetter(s.charAt(i + 1))) b.append("ـــ");
+                }
+                return b.toString();
+            }
+            case 8: {
+                StringBuilder b = new StringBuilder();
+                for (int i = 0; i < s.length(); i++) {
+                    char c = s.charAt(i);
+                    b.append(c);
+                    if (arLetter(c) && c != 'ء') b.append("َّ");
+                }
+                return b.toString();
+            }
+            case 9: return "꧁ " + s + " ꧂";
+            case 10: return "★彡 " + s + " 彡★";
+            case 11: return "『 " + s + " 』";
+            case 12: return "♡ " + s + " ♡";
+            case 13: return "𓆩 " + s + " 𓆪";
+            case 14: return "⚡ " + s + " ⚡";
+        }
+        return s;
+    }
+
+    void fontsPanel() {
+        final String cur = fieldText();
+        final String sample = cur.trim().isEmpty() ? "سالم Salem 2026" : (cur.length() > 40 ? cur.substring(0, 40) + "…" : cur);
+        LinearLayout acts = hrow();
+        body.addView(acts);
+        TextView undo = action(acts, "↩️ تراجع", new View.OnClickListener() {
+            @Override public void onClick(View v) { if (undoText != null) { replaceField(undoText); undoText = null; rebuild(); } }
+        });
+        undo.setAlpha(undoText == null ? .5f : 1f);
+        LinearLayout list = panel("✍️ اكتب، واختر الخط — يتحوّل النص المكتوب كله");
+        for (int i = 0; i < FONT_NAMES.length; i++) {
+            final int st = i;
+            TextView v = item(list, FONT_NAMES[i] + "   ·   " + styled(i, sample));
+            v.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View x) {
+                    tap(x);
+                    String t = fieldText();
+                    if (t.trim().isEmpty() || isPassword()) return;
+                    undoText = t;
+                    replaceField(styled(st, t));
+                    rebuild();
+                }
+            });
         }
     }
 
