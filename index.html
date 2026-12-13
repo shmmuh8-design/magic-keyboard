@@ -121,12 +121,12 @@ const THEMES = [['#6A11CB','#2575FC',0,'بنفسجي سحري'],['#FF512F','#DD2
 const SOCIAL = [['wa','🟢','واتساب','رقمك مع رمز الدولة 968…'],['ig','📸','إنستغرام','اسم المستخدم'],['x','✖️','إكس','اسم المستخدم'],['tt','🎵','تيك توك','اسم المستخدم'],['sc','👻','سناب شات','اسم المستخدم'],['fb','📘','فيسبوك','اسم الصفحة'],['yt','▶️','يوتيوب','اسم القناة'],['web','🌐','موقعي','example.com']];
 const $ = id => document.getElementById(id);
 const CAP = window.Capacitor, NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
-const KB = NATIVE && CAP.registerPlugin ? CAP.registerPlugin('MagicKb') : null;
+const KB = NATIVE ? ((CAP.Plugins && CAP.Plugins.MagicKb) || (CAP.registerPlugin ? CAP.registerPlugin('MagicKb') : null)) : null;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function get(k){ if(KB){ try{ return (await KB.get({key:k})).value; }catch(e){ return null; } } try{ return localStorage.getItem('mk_'+k); }catch(e){ return null; } }
 async function set(k, v){ v = String(v); if(KB){ try{ await KB.set({key:k, value:v}); }catch(e){} return; } try{ localStorage.setItem('mk_'+k, v); }catch(e){} }
 async function arr(k){ try{ return JSON.parse(await get(k) || '[]') || []; }catch(e){ return []; } }
-function toast(t){ const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 1800); }
+function toast(t){ const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 3500); }
 
 function show(p){
   document.querySelectorAll('.pg').forEach(s => s.classList.toggle('on', s.id === 'pg-' + p));
@@ -142,8 +142,9 @@ async function status(){
   if(!KB) return;
   try{ const s = await KB.status(); $('s1').classList.toggle('ok', s.enabled); $('s1').textContent = s.enabled ? '✓' : '1'; $('s2').classList.toggle('ok', s.selected); $('s2').textContent = s.selected ? '✓' : '2'; }catch(e){}
 }
-$('bSettings').onclick = () => KB ? KB.openSettings() : toast('افتح التطبيق على جوال أندرويد');
-$('bPicker').onclick = () => KB ? KB.picker() : toast('افتح التطبيق على جوال أندرويد');
+const manual = () => toast('من إعدادات الجوال: الإدارة العامة ← لوحات المفاتيح ← فعّل «الكيبورد السحري»');
+$('bSettings').onclick = async () => { try{ if(!KB) throw 0; await KB.openSettings(); }catch(e){ manual(); } };
+$('bPicker').onclick = async () => { try{ if(!KB) throw 0; await KB.picker(); }catch(e){ manual(); } };
 document.addEventListener('visibilitychange', () => { if(!document.hidden) status(); });
 setInterval(status, 3000);
 
