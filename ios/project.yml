@@ -59,3 +59,13 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.salemaljabri.magickeyboard.keyboard
         APPLICATION_EXTENSION_API_ONLY: YES
+schemes:
+  MagicKeyboard:
+    build:
+      targets:
+        MagicKeyboard: all
+        Keyboard: all
+    run:
+      config: Debug
+    archive:
+      config: Release

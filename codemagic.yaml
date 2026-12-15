@@ -134,6 +134,7 @@ workflows:
           grep -n "CURRENT_PROJECT_VERSION" project.yml
           xcodegen generate
           ls
+          xcodebuild -list -project MagicKeyboard.xcodeproj
       - name: التوقيع
         script: xcode-project use-profiles --project MagicKeyboard.xcodeproj
       - name: بناء ملف IPA
