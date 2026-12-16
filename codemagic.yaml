@@ -137,15 +137,8 @@ workflows:
           xcodebuild -list -project MagicKeyboard.xcodeproj
       - name: التوقيع
         script: |
-          echo "=== جلب كل بروفايلات App Store من أبل (يشمل بروفايل الكيبورد) ==="
-          app-store-connect profiles list --profile-type IOS_APP_STORE --profile-state ACTIVE --save \
-            || app-store-connect profiles list --save || true
-          echo "=== البروفايلات الموجودة على الجهاز ==="
-          for f in ~/Library/MobileDevice/Provisioning\ Profiles/*.mobileprovision; do
-            security cms -D -i "$f" > /tmp/p.plist 2>/dev/null
-            echo "$(/usr/libexec/PlistBuddy -c 'Print :Name' /tmp/p.plist) | $(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' /tmp/p.plist)"
-          done
-          xcode-project use-profiles --project MagicKeyboard.xcodeproj
+          xcode-project use-profiles --project MagicKeyboard.xcodeproj || true
+          bash sign.sh
       - name: فحص المشروع
         script: |
           xcodebuild -project MagicKeyboard.xcodeproj -scheme MagicKeyboard -showBuildSettings 2>&1 | grep -E "error|PRODUCT_BUNDLE_IDENTIFIER|PROVISIONING_PROFILE|CODE_SIGN" | head -40 || true
@@ -155,7 +148,7 @@ workflows:
           mkdir -p build/ios/ipa
           xcodebuild -project MagicKeyboard.xcodeproj -scheme MagicKeyboard -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/MagicKeyboard.xcarchive archive 2>&1 \
-            | tee /tmp/archive.log | grep -E "error:|ARCHIVE|\*\*" || { tail -60 /tmp/archive.log; exit 1; }
+            | tee /tmp/archive.log | grep -E "error:|ARCHIVE|\*\*" || { tail -15 /tmp/archive.log; echo; echo "======== تقرير التوقيع ========"; cat /tmp/signing.txt; exit 1; }
           xcodebuild -exportArchive -archivePath build/MagicKeyboard.xcarchive \
             -exportOptionsPlist ~/export_options.plist -exportPath build/ios/ipa 2>&1 | tail -30
           ls -la build/ios/ipa
