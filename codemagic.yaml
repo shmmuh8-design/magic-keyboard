@@ -137,6 +137,9 @@ workflows:
           xcodebuild -list -project MagicKeyboard.xcodeproj
       - name: التوقيع
         script: |
+          echo "=== جلب كل بروفايلات App Store من أبل (يشمل بروفايل الكيبورد) ==="
+          app-store-connect profiles list --profile-type IOS_APP_STORE --profile-state ACTIVE --save \
+            || app-store-connect profiles list --save || true
           echo "=== البروفايلات الموجودة على الجهاز ==="
           for f in ~/Library/MobileDevice/Provisioning\ Profiles/*.mobileprovision; do
             security cms -D -i "$f" > /tmp/p.plist 2>/dev/null
