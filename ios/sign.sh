@@ -4,7 +4,7 @@ OUT=/tmp/signing.txt; : > $OUT
 log(){ echo "$1" | tee -a $OUT; }
 PD=~/Library/MobileDevice/Provisioning\ Profiles
 log "=== محاولة جلب البروفايلات من أبل ==="
-app-store-connect profiles list --profile-type IOS_APP_STORE --profile-state ACTIVE --save 2>&1 | tail -5 | tee -a $OUT || true
+app-store-connect fetch-signing-files com.salemaljabri.magickeyboard.keyboard --platform IOS --type IOS_APP_STORE --create 2>&1 | grep -v "^ *$" | tail -12 | tee -a $OUT || true
 log "=== البروفايلات على الجهاز ==="
 APP_P=""; KB_P=""; TEAM=""
 for f in "$PD"/*.mobileprovision; do
