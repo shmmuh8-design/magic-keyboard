@@ -5,6 +5,7 @@ log(){ echo "$1" | tee -a $OUT; }
 PD=~/Library/MobileDevice/Provisioning\ Profiles
 log "=== محاولة جلب البروفايلات من أبل ==="
 app-store-connect fetch-signing-files com.salemaljabri.magickeyboard.keyboard --platform IOS --type IOS_APP_STORE --create 2>&1 | grep -v "^ *$" | tail -12 | tee -a $OUT || true
+mkdir -p "$PD"; cp profiles/*.mobileprovision "$PD"/ 2>/dev/null && log "✅ نسخت بروفايل الكيبورد من المشروع"
 log "=== البروفايلات على الجهاز ==="
 APP_P=""; KB_P=""; TEAM=""
 for f in "$PD"/*.mobileprovision; do
@@ -35,3 +36,21 @@ open('project.yml','w').write(s)
 PY
 xcodegen generate >/dev/null
 grep -n "PROVISIONING_PROFILE_SPECIFIER\|DEVELOPMENT_TEAM" project.yml | tee -a $OUT
+
+# ملف التصدير بالبروفايلين
+cat > /tmp/export.plist <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>method</key><string>app-store</string>
+<key>teamID</key><string>$TEAM</string>
+<key>signingStyle</key><string>manual</string>
+<key>signingCertificate</key><string>Apple Distribution</string>
+<key>uploadSymbols</key><true/>
+<key>provisioningProfiles</key><dict>
+<key>com.salemaljabri.magickeyboard</key><string>$APP_P</string>
+<key>com.salemaljabri.magickeyboard.keyboard</key><string>$KB_P</string>
+</dict></dict></plist>
+PL
+cp /tmp/export.plist ~/export_options.plist
+log "✅ ملف التصدير جاهز"
