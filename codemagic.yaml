@@ -136,7 +136,13 @@ workflows:
           ls
           xcodebuild -list -project MagicKeyboard.xcodeproj
       - name: التوقيع
-        script: xcode-project use-profiles --project MagicKeyboard.xcodeproj
+        script: |
+          echo "=== البروفايلات الموجودة على الجهاز ==="
+          for f in ~/Library/MobileDevice/Provisioning\ Profiles/*.mobileprovision; do
+            security cms -D -i "$f" > /tmp/p.plist 2>/dev/null
+            echo "$(/usr/libexec/PlistBuddy -c 'Print :Name' /tmp/p.plist) | $(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' /tmp/p.plist)"
+          done
+          xcode-project use-profiles --project MagicKeyboard.xcodeproj
       - name: فحص المشروع
         script: |
           xcodebuild -project MagicKeyboard.xcodeproj -scheme MagicKeyboard -showBuildSettings 2>&1 | grep -E "error|PRODUCT_BUNDLE_IDENTIFIER|PROVISIONING_PROFILE|CODE_SIGN" | head -40 || true
