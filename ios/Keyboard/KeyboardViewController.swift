@@ -183,7 +183,7 @@ final class KeyboardViewController: UIInputViewController {
         row.spacing = 4
         row.distribution = .fill
         row.alignment = .fill
-        row.semanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
+        row.semanticContentAttribute = .forceLeftToRight   // مثل كيبورد الآيفون: ض من اليسار
         row.isLayoutMarginsRelativeArrangement = true
         row.layoutMargins = UIEdgeInsets(top: 3, left: 1, bottom: 3, right: 1)
         var first: UIButton?
