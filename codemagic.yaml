@@ -43,6 +43,8 @@ workflows:
               m = m.replace('    </application>', svc + '    </application>', 1)
           if 'android.permission.VIBRATE' not in m:
               m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.VIBRATE" />\n</manifest>')
+          if 'android.permission.READ_CONTACTS' not in m:
+              m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.READ_CONTACTS" />\n</manifest>')
           open(p, 'w').write(m)
           assert 'MagicKeyboardService' in m
           PY
@@ -57,7 +59,7 @@ workflows:
           code = int(os.environ.get('BUILD_NUMBER', '1')) + 1
           s = re.sub(r'versionCode \d+', 'versionCode %d' % code, s)
           s = re.sub(r'applicationId "[^"]*"', 'applicationId "com.techlights.magickeyboard"', s)
-          s = re.sub(r'versionName "[^"]*"', 'versionName "1.0"', s)
+          s = re.sub(r'versionName "[^"]*"', 'versionName "1.1"', s)
           if 'signingConfigs' not in s:
               s = s.replace('    buildTypes {', '''    signingConfigs {
                   release {

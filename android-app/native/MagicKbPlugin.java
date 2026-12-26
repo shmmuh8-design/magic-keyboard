@@ -2,7 +2,9 @@ package com.techlights.magickeyboard;
 
 import android.content.Context;
 import android.content.Intent;
+import android.Manifest;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.view.inputmethod.InputMethodManager;
 import com.getcapacitor.JSObject;
@@ -64,6 +66,17 @@ public class MagicKbPlugin extends Plugin {
         else e.putString(key, val);
         e.apply();
         call.resolve();
+    }
+
+    @PluginMethod
+    public void contacts(PluginCall call) {
+        boolean ok = getContext().checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+        if (!ok && getActivity() != null && call.getBoolean("ask", false)) {
+            getActivity().requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 77);
+        }
+        JSObject r = new JSObject();
+        r.put("granted", ok);
+        call.resolve(r);
     }
 
     @PluginMethod

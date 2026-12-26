@@ -59,7 +59,7 @@ textarea{min-height:90px;resize:vertical}
 <body>
 
 <section class="pg on" id="pg-home">
-  <div class="hero"><div class="logo">⌨️</div><div><h1>الكيبورد السحري</h1><p>عربي وإنجليزي، حافظة، مفكرة، ترجمة، وخلفيات ملوّنة ✨</p></div></div>
+  <div class="hero"><div class="logo">⌨️</div><div><h1>الكيبورد السحري</h1><p>اقتراحات وأسماء، حاسبة، تاريخ، ردود سريعة، ترجمة وخطوط ✨</p></div></div>
   <div class="card">
     <h2>فعّل الكيبورد في 3 خطوات</h2>
     <div class="step"><div class="num" id="s1">1</div><div><b>شغّل «الكيبورد السحري»</b><small>من إعدادات لوحات المفاتيح</small></div><button class="go" id="bSettings">فتح</button></div>
@@ -68,13 +68,15 @@ textarea{min-height:90px;resize:vertical}
     <textarea id="test" placeholder="اكتب هنا وجرّب الكيبورد…"></textarea>
   </div>
   <div class="card">
-    <h2>شريط الأدوات في الكيبورد</h2>
-    <p>⌨️ الحروف · 📋 الحافظة · 📝 المفكرة · 🌐 الترجمة · 🔗 حساباتي · 😊 إيموجي · ✍️ الخطوط المزخرفة · 🎨 المظهر (الخلفيات وحجم الخط وحجم الكيبورد)</p>
+    <h2>الجديد في 1.1 ✨</h2>
+    <p>• شريط اقتراحات فوق الحروف: يكمّل الكلمة، ويطلع أسماء جهات الاتصال، ويتعلّم كلماتك.<br>• معاينة الحرف وأنت تكتب، ولمسة أسهل بين الحروف.<br>• اسحب على المسافة يمين ويسار عشان تحرك المؤشر.<br>• مسافتين = نقطة، وحرف كبير تلقائي بالإنجليزي.<br>• امسك ⌫ وبعد ثانية يمسح كلمة كلمة.</p>
+    <p>اضغط ✨ فوق الكيبورد للأدوات: 📋 الحافظة · 📝 المفكرة · 💬 ردود سريعة · 👥 الأسماء · 🧮 الحاسبة · 📅 التاريخ · 🌐 الترجمة · 🔗 حساباتي · 😊 إيموجي · ✍️ الخطوط · 🎨 المظهر</p>
+    <div class="step"><div class="num" id="s4">👥</div><div><b>أسماء جهات الاتصال في الاقتراحات</b><small id="cSub">اسمح مرة وحدة — الأسماء تبقى في جوالك</small></div><button class="go" id="bContacts">السماح</button></div>
     <p>🌐 في الصف الأخير يبدّل بين العربي والإنجليزي، و«123» للأرقام والرموز.</p>
   </div>
   <div class="card">
     <h2>خصوصيتك 🔒</h2>
-    <p>الكيبورد ما يحفظ ولا يرسل أي شي تكتبه. الحافظة والملاحظات محفوظة في جوالك بس، وما ينحفظ شي من خانات كلمات السر. الترجمة ترسل النص فقط لما تضغط «ترجم» بنفسك.</p>
+    <p>الكيبورد ما يرسل أي شي تكتبه. الحافظة والملاحظات والكلمات اللي يتعلّمها للاقتراحات محفوظة في جوالك بس، وتقدر توقف «تعلّم كلماتي» أو تمسحها من 🎨. ما ينحفظ شي من خانات كلمات السر. أسماء جهات الاتصال (إذا سمحت) للاقتراحات بس وما تطلع من جوالك. الترجمة ترسل النص فقط لما تضغط «ترجم» بنفسك.</p>
   </div>
   <div class="foot">تطبيقات عُمانية · <a href="privacy.html">سياسة الخصوصية</a></div>
 </section>
@@ -134,7 +136,7 @@ function show(p){
   ({themes:renderThemes, links:renderLinks, notes:renderNotes, clips:renderClips, home:status})[p]?.();
   window.scrollTo(0, 0);
 }
-window.mkOpen = show;
+window.mkOpen = p => p === 'contacts' ? (show('home'), contactsState(true)) : show(p);
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(b) show(b.dataset.p); });
 
 // التفعيل
@@ -195,7 +197,13 @@ $('clipAuto').onclick = async () => { const on = (await get('clipAuto')) !== 'fa
 $('clearClips').onclick = async () => { await set('clips', '[]'); renderClips(); toast('انمسحت الحافظة'); };
 
 // فتح صفحة طلبها الكيبورد
-(async () => { status(); if(KB){ try{ const r = await KB.page(); if(r && r.page) show(r.page); }catch(e){} } })();
+async function contactsState(ask){
+  if(!KB || !KB.contacts) return;
+  try{ const r = await KB.contacts({ask: !!ask}); $('bContacts').textContent = r.granted ? 'مسموح ✅' : 'السماح'; $('s4').classList.toggle('ok', !!r.granted); }catch(e){}
+}
+$('bContacts').onclick = async () => { await contactsState(true); setTimeout(() => contactsState(false), 4000); };
+document.addEventListener('visibilitychange', () => { if(!document.hidden) contactsState(false); });
+(async () => { status(); contactsState(false); if(KB){ try{ const r = await KB.page(); if(r && r.page){ if(r.page === 'contacts'){ show('home'); contactsState(true); } else show(r.page); } }catch(e){} } })();
 }
 </script>
 </body>
