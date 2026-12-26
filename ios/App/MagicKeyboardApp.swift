@@ -19,7 +19,7 @@ struct ContentView: View {
                     Text("⌨️").font(.system(size: 34)).frame(width: 64, height: 64).background(grad).cornerRadius(18)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("الكيبورد السحري").font(.system(size: 28, weight: .bold))
-                        Text("عربي وإنجليزي، حافظة، مفكرة، ترجمة، خطوط وخلفيات ✨").font(.subheadline).foregroundColor(.white.opacity(0.75))
+                        Text("اقتراحات وأسماء، حاسبة، تاريخ، ردود سريعة، ترجمة وخطوط ✨").font(.subheadline).foregroundColor(.white.opacity(0.75))
                     }
                 }
                 card {
@@ -41,13 +41,14 @@ struct ContentView: View {
                     TextEditor(text: $test).frame(minHeight: 110).padding(6).background(Color.black.opacity(0.25)).cornerRadius(12)
                 }
                 card {
-                    Text("شريط الأدوات").font(.title3.bold())
-                    Text("⌨️ الحروف · 📋 الحافظة · 📝 المفكرة · 🌐 الترجمة · 🔗 حساباتي · 😊 إيموجي · ✍️ الخطوط المزخرفة · 🎨 المظهر (الخلفيات وحجم الخط والكيبورد)").foregroundColor(.white.opacity(0.8))
+                    Text("الجديد في 1.1 ✨").font(.title3.bold())
+                    Text("• شريط اقتراحات فوق الحروف: يكمّل الكلمة، ويطلع أسماء جهات الاتصال، ويتعلّم كلماتك.\n• معاينة الحرف وأنت تكتب، واللمسة بين حرفين تروح لأقرب حرف.\n• اسحب على المسافة يمين ويسار عشان تحرك المؤشر.\n• مسافتين ورا بعض = نقطة، وحرف كبير تلقائي بالإنجليزي.\n• امسك ⌫ وبعد ثانية يمسح كلمة كلمة.").foregroundColor(.white.opacity(0.8))
+                    Text("اضغط ✨ فوق الكيبورد للأدوات: 📋 الحافظة · 📝 المفكرة · 💬 ردود سريعة · 👥 الأسماء · 🧮 الحاسبة · 📅 التاريخ (ميلادي وهجري) · 🌐 الترجمة · 🔗 حساباتي · 😊 إيموجي · ✍️ الخطوط · 🎨 المظهر").foregroundColor(.white.opacity(0.8))
                     Text("حساباتي: اكتب اسم المستخدم في أي خانة، وافتح 🔗 واضغط 💾 جنب الشبكة.").foregroundColor(.white.opacity(0.8))
                 }
                 card {
                     Text("خصوصيتك 🔒").font(.title3.bold())
-                    Text("الكيبورد ما يحفظ ولا يرسل أي شي تكتبه. الحافظة والملاحظات وحساباتك محفوظة في جوالك بس، وما ينحفظ شي من خانات كلمات السر. الترجمة ترسل النص فقط لما تضغط «ترجم» بنفسك.").foregroundColor(.white.opacity(0.8))
+                    Text("الكيبورد ما يرسل أي شي تكتبه. الحافظة والملاحظات وحساباتك والكلمات اللي يتعلّمها للاقتراحات محفوظة في جوالك بس، وتقدر توقف «تعلّم كلماتي» أو تمسحها من 🎨. ما ينحفظ شي من خانات كلمات السر. أسماء جهات الاتصال يقرأها من النظام للاقتراحات بس وما تطلع من جوالك. الترجمة ترسل النص فقط لما تضغط «ترجم» بنفسك.").foregroundColor(.white.opacity(0.8))
                 }
                 Text("تطبيقات عُمانية").font(.footnote).foregroundColor(.white.opacity(0.6)).frame(maxWidth: .infinity)
             }

@@ -1,8 +1,8 @@
 import UIKit
 
 /// الكيبورد السحري — آيفون
-/// حروف عربي/إنجليزي، حافظة، مفكرة، ترجمة، حساباتي، إيموجي، خطوط مزخرفة، خلفيات وأحجام.
-/// ما يحفظ ولا يرسل أي شي يكتبه المستخدم — الترجمة فقط لما يضغط زر «ترجم» بنفسه.
+/// حروف عربي/إنجليزي مع اقتراحات وأسماء، حافظة، مفكرة، ردود سريعة، حاسبة، تاريخ، ترجمة، حساباتي، إيموجي، خطوط، خلفيات.
+/// ما يرسل أي شي يكتبه المستخدم — الترجمة فقط لما يضغط «ترجم» بنفسه. الكلمات المتعلَّمة محفوظة في الجوال بس، وتنطفي من المظهر.
 final class KeyboardViewController: UIInputViewController {
 
     // MARK: - ثوابت
@@ -34,6 +34,13 @@ final class KeyboardViewController: UIInputViewController {
                                                       ("x", "✖️", "إكس", "https://x.com/"), ("tt", "🎵", "تيك توك", "https://www.tiktok.com/@"),
                                                       ("sc", "👻", "سناب", "https://snapchat.com/add/"), ("fb", "📘", "فيسبوك", "https://facebook.com/"),
                                                       ("yt", "▶️", "يوتيوب", "https://youtube.com/@"), ("web", "🌐", "موقعي", "")]
+    let quickDefaults = ["السلام عليكم ورحمة الله وبركاته", "وعليكم السلام ورحمة الله وبركاته", "إن شاء الله", "ما شاء الله تبارك الله",
+                         "جزاك الله خير", "مشكور ما قصرت 🌹", "تمام ✅", "في الطريق 🚗", "بتصل فيك بعد شوي 📞", "الحين مشغول، بكلمك بعدين",
+                         "مبروك 🎉", "الله يعافيك", "صباح الخير ☀️", "مساء الخير 🌙", "تصبح على خير 🌙", "وين موقعك؟ 📍"]
+    // المربعات في قائمة الأدوات: (أيقونة، الاسم، رقم الوضع)
+    let tools: [(String, String, Int)] = [("⌨️", "الحروف", 0), ("📋", "الحافظة", 1), ("📝", "المفكرة", 2), ("💬", "ردود سريعة", 11),
+                                          ("👥", "الأسماء", 10), ("🧮", "الحاسبة", 8), ("📅", "التاريخ", 9), ("🌐", "الترجمة", 3),
+                                          ("🔗", "حساباتي", 4), ("😊", "إيموجي", 6), ("✍️", "الخطوط", 7), ("🎨", "المظهر", 5)]
     let fontNames = ["𝐁𝐨𝐥𝐝 عريض", "𝓢𝓬𝓻𝓲𝓹𝓽 مزخرف", "𝔻𝕠𝕦𝕓𝕝𝕖 مفرّغ", "𝕱𝖗𝖆𝖐𝖙𝖚𝖗 قوطي", "𝙼𝚘𝚗𝚘 آلة كاتبة",
                      "Ⓒⓘⓡⓒⓛⓔ دوائر", "𝘐𝘵𝘢𝘭𝘪𝘤 مائل", "عـــربـــي ممدود", "عَّرَّبَّيَّ مشكّل", "꧁ إطار ملكي ꧂",
                      "★彡 نجوم 彡★", "『 أقواس 』", "♡ قلوب ♡", "𓆩 فراشة 𓆪", "⚡ برق ⚡"]
@@ -41,7 +48,7 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: - الحالة
 
     let d = UserDefaults.standard
-    var mode = 0 // 0 حروف، 1 حافظة، 2 مفكرة، 3 ترجمة، 4 حساباتي، 5 مظهر، 6 إيموجي، 7 خطوط
+    var mode = 0 // 0 حروف، 1 حافظة، 2 مفكرة، 3 ترجمة، 4 حساباتي، 5 مظهر، 6 إيموجي، 7 خطوط، 8 حاسبة، 9 تاريخ، 10 أسماء، 11 ردود، 99 الأدوات
     var arabic = true, symbols = false, shift = false
     var undoText: String?
     var statusLabel: UILabel?
@@ -49,6 +56,20 @@ final class KeyboardViewController: UIInputViewController {
     let gradient = CAGradientLayer()
     let content = UIStackView()
     var delTimer: Timer?
+    var delTicks = 0
+    var charButtons: [UIButton] = []
+    var shiftButton: UIButton?
+    var sugButtons: [UIButton] = []
+    var suggestions: [String] = []
+    var lexNames: [String] = []
+    var lexShortcuts: [String: String] = [:]
+    var lastSpace = Date.distantPast
+    var autoShifted = false
+    var calcExpr = ""
+    var calcLabel: UILabel?
+    var panX: CGFloat = 0
+    let preview = UILabel()
+    let haptic = UIImpactFeedbackGenerator(style: .light)
 
     var theme: Int { min(max(d.integer(forKey: "theme"), 0), Self.themes.count - 1) }
     var dark: Bool { Self.themes[theme].2 }
@@ -57,12 +78,24 @@ final class KeyboardViewController: UIInputViewController {
     var ink: UIColor { dark ? UIColor(white: 0.13, alpha: 1) : .white }
     var keyBg: UIColor { dark ? UIColor(white: 1, alpha: 0.45) : UIColor(white: 1, alpha: 0.22) }
     var fnBg: UIColor { dark ? UIColor(white: 0, alpha: 0.22) : UIColor(white: 0, alpha: 0.16) }
+    var learnOn: Bool { d.object(forKey: "learn") as? Bool ?? true }
+    var hapticOn: Bool { d.object(forKey: "haptic") as? Bool ?? true }
+    var sugOn: Bool { d.object(forKey: "suggest") as? Bool ?? true }
 
     // MARK: - دورة الحياة
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        let iv = KBInputView(frame: .zero, inputViewStyle: .keyboard)
+        iv.allowsSelfSizing = true
+        inputView = iv
         arabic = d.object(forKey: "arabic") as? Bool ?? true
+        preview.textAlignment = .center
+        preview.layer.cornerRadius = 10
+        preview.clipsToBounds = true
+        preview.isHidden = true
+        preview.isUserInteractionEnabled = false
+        loadLexicon()
         view.layer.insertSublayer(gradient, at: 0)
         content.axis = .vertical
         content.spacing = 0
@@ -73,7 +106,13 @@ final class KeyboardViewController: UIInputViewController {
             content.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -3),
             content.topAnchor.constraint(equalTo: view.topAnchor, constant: 4),
             content.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -4)])
+        view.addSubview(preview)
         rebuild()
+    }
+
+    override func textDidChange(_ textInput: UITextInput?) {
+        super.textDidChange(textInput)
+        if mode == 0 { autoShift(); updateSuggestions() }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -81,7 +120,10 @@ final class KeyboardViewController: UIInputViewController {
         mode = 0; symbols = false; shift = false; undoText = nil
         let kt = textDocumentProxy.keyboardType ?? .default
         if kt == .numberPad || kt == .phonePad || kt == .decimalPad || kt == .numbersAndPunctuation { symbols = true }
+        if hasFullAccess && hapticOn { haptic.prepare() }
         rebuild()
+        autoShift()
+        updateSuggestions()
     }
 
     override func viewDidLayoutSubviews() {
@@ -104,7 +146,9 @@ final class KeyboardViewController: UIInputViewController {
             heightC?.isActive = true
         } else { heightC?.constant = total }
 
-        content.addArrangedSubview(toolbar())
+        preview.isHidden = true
+        charButtons = []; sugButtons = []; shiftButton = nil
+        content.addArrangedSubview(topBar())
         let body = UIStackView()
         body.axis = .vertical
         body.spacing = 0
@@ -117,8 +161,19 @@ final class KeyboardViewController: UIInputViewController {
         case 5: themesPanel(body)
         case 6: emojiPanel(body)
         case 7: fontsPanel(body)
+        case 8: calcPanel(body)
+        case 9: datePanel(body)
+        case 10: namesPanel(body)
+        case 11: quickPanel(body)
+        case 99: toolsMenu(body)
         default: keys(body)
         }
+        if mode == 0 { updateSuggestions() }
+    }
+
+    func tick() {
+        UIDevice.current.playInputClick()
+        if hasFullAccess && hapticOn { haptic.impactOccurred(intensity: 0.6) }
     }
 
     func makeButton(_ title: String, size: CGFloat, bg: UIColor, radius: CGFloat = 8) -> UIButton {
@@ -134,24 +189,70 @@ final class KeyboardViewController: UIInputViewController {
         return b
     }
 
-    func toolbar() -> UIView {
+    /// الشريط العلوي: في الحروف = زر الأدوات + الاقتراحات، وفي اللوحات = رجوع للحروف + الأدوات
+    func topBar() -> UIView {
         let bar = UIStackView()
         bar.axis = .horizontal
-        bar.distribution = .fillEqually
         bar.spacing = 4
         bar.semanticContentAttribute = .forceRightToLeft
-        let items: [(String, Int)] = [("⌨️", 0), ("📋", 1), ("📝", 2), ("🌐", 3), ("🔗", 4), ("😊", 6), ("✍️", 7), ("🎨", 5)]
-        for (icon, m) in items {
-            let b = makeButton(icon, size: 19, bg: mode == m ? (dark ? UIColor(white: 0, alpha: 0.2) : UIColor(white: 1, alpha: 0.3)) : .clear)
-            b.tag = m
-            b.addTarget(self, action: #selector(toolTap(_:)), for: .touchUpInside)
-            bar.addArrangedSubview(b)
-        }
         bar.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        let sel = dark ? UIColor(white: 0, alpha: 0.2) : UIColor(white: 1, alpha: 0.3)
+        let menu = makeButton("✨", size: 20, bg: mode == 99 ? sel : .clear)
+        menu.accessibilityLabel = "الأدوات"
+        menu.widthAnchor.constraint(equalToConstant: 46).isActive = true
+        menu.addAction(UIAction { [weak self] _ in guard let self = self else { return }; self.tick(); self.mode = self.mode == 99 ? 0 : 99; self.rebuild() }, for: .touchUpInside)
+        bar.addArrangedSubview(menu)
+        if mode == 0 {
+            let sv = UIStackView()
+            sv.axis = .horizontal
+            sv.distribution = .fillEqually
+            sv.spacing = 2
+            sv.semanticContentAttribute = arabic ? .forceRightToLeft : .forceLeftToRight
+            for i in 0..<3 {
+                let b = makeButton("", size: 16 * fs, bg: .clear)
+                b.titleLabel?.lineBreakMode = .byTruncatingTail
+                b.tag = i
+                b.addTarget(self, action: #selector(sugTap(_:)), for: .touchUpInside)
+                sv.addArrangedSubview(b)
+                sugButtons.append(b)
+            }
+            bar.addArrangedSubview(sv)
+        } else {
+            let back = makeButton("⌨️", size: 19, bg: .clear)
+            back.accessibilityLabel = "الحروف"
+            back.widthAnchor.constraint(equalToConstant: 46).isActive = true
+            back.addAction(UIAction { [weak self] _ in self?.tick(); self?.mode = 0; self?.rebuild() }, for: .touchUpInside)
+            bar.addArrangedSubview(back)
+            let t = UILabel()
+            t.text = tools.first(where: { $0.2 == mode }).map { $0.0 + " " + $0.1 } ?? "✨ الأدوات"
+            t.textColor = ink
+            t.font = .boldSystemFont(ofSize: 15)
+            t.textAlignment = .right
+            bar.addArrangedSubview(t)
+        }
         return bar
     }
 
-    @objc func toolTap(_ b: UIButton) { UIDevice.current.playInputClick(); mode = b.tag; rebuild() }
+    // MARK: - الأدوات
+
+    func toolsMenu(_ body: UIStackView) {
+        let rowH = (236 * kh - 12) / 3
+        for r in 0..<3 {
+            let row = hrow(rowH - 6)
+            row.isLayoutMarginsRelativeArrangement = true
+            row.layoutMargins = UIEdgeInsets(top: 3, left: 4, bottom: 3, right: 4)
+            body.addArrangedSubview(row)
+            for c in 0..<4 {
+                let t = tools[r * 4 + c]
+                let b = makeButton(t.0 + "\n" + t.1, size: 13, bg: dark ? UIColor(white: 1, alpha: 0.45) : UIColor(white: 1, alpha: 0.18), radius: 14)
+                b.titleLabel?.numberOfLines = 2
+                b.titleLabel?.textAlignment = .center
+                b.titleLabel?.font = .boldSystemFont(ofSize: 13 * min(fs, 1.15))
+                b.addAction(UIAction { [weak self] _ in self?.tick(); self?.mode = t.2; self?.rebuild() }, for: .touchUpInside)
+                row.addArrangedSubview(b)
+            }
+        }
+    }
 
     // MARK: - الحروف
 
@@ -178,7 +279,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     func keyRow(_ items: [(String, CGFloat, String?)], h: CGFloat, rtl: Bool) -> UIView {
-        let row = UIStackView()
+        let row = KeyRow()
         row.axis = .horizontal
         row.spacing = 4
         row.distribution = .fill
@@ -193,6 +294,16 @@ final class KeyboardViewController: UIInputViewController {
             let size: CGFloat = (action == nil ? 21 : (label.count > 3 ? 14 : 18)) * fs
             let b = makeButton(label, size: size, bg: isFn ? fnBg : keyBg)
             b.accessibilityIdentifier = action ?? "CHAR"
+            if action == nil {
+                charButtons.append(b)
+                b.addTarget(self, action: #selector(keyDown(_:)), for: .touchDown)
+                b.addTarget(self, action: #selector(keyCancel), for: [.touchUpOutside, .touchCancel, .touchDragExit])
+            }
+            if action == "SHIFT" { shiftButton = b }
+            if action == "SPACE" {
+                let pan = UIPanGestureRecognizer(target: self, action: #selector(spacePan(_:)))
+                b.addGestureRecognizer(pan)
+            }
             if action == "DEL" {
                 b.addTarget(self, action: #selector(delDown), for: .touchDown)
                 b.addTarget(self, action: #selector(delUp), for: [.touchUpInside, .touchUpOutside, .touchCancel])
@@ -211,30 +322,374 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     @objc func keyTap(_ b: UIButton) {
-        UIDevice.current.playInputClick()
+        tick()
+        preview.isHidden = true
         let t = b.title(for: .normal) ?? ""
         switch b.accessibilityIdentifier {
-        case "SPACE": textDocumentProxy.insertText(" ")
-        case "ENTER": textDocumentProxy.insertText("\n")
+        case "SPACE": spaceKey()
+        case "ENTER": learnLastWord(); textDocumentProxy.insertText("\n")
         case "SYM": symbols.toggle(); rebuild()
-        case "LANG": arabic.toggle(); symbols = false; shift = false; d.set(arabic, forKey: "arabic"); rebuild()
-        case "SHIFT": shift.toggle(); rebuild()
+        case "LANG": arabic.toggle(); symbols = false; shift = false; d.set(arabic, forKey: "arabic"); rebuild(); autoShift()
+        case "SHIFT": shift.toggle(); autoShifted = false; refreshCase()
         default:
-            textDocumentProxy.insertText(t)
-            if shift { shift = false; rebuild() }
+            if ".,،؟?!؛:".contains(t) { learnLastWord() }
+            // نقطة/فاصلة بعد مسافة: نلزقها بالكلمة
+            if ".,،؟?!".contains(t), let bf = textDocumentProxy.documentContextBeforeInput, bf.hasSuffix(" "), bf.count > 1 {
+                textDocumentProxy.deleteBackward(); textDocumentProxy.insertText(t + " ")
+            } else { textDocumentProxy.insertText(t) }
+            if shift { shift = false; autoShifted = false; refreshCase() }
         }
+        if mode == 0 { autoShift(); updateSuggestions() }
+    }
+
+    /// معاينة الحرف فوق الزر أول ما ينلمس
+    @objc func keyDown(_ b: UIButton) {
+        guard let t = b.title(for: .normal), !t.isEmpty else { return }
+        let f = b.convert(b.bounds, to: view)
+        let w = max(f.width + 18, 46), h = f.height + 14
+        preview.text = t
+        preview.font = .systemFont(ofSize: 30 * fs, weight: .medium)
+        preview.textColor = UIColor(white: 0.1, alpha: 1)
+        preview.backgroundColor = UIColor(white: 1, alpha: 0.97)
+        var x = f.midX - w / 2
+        x = min(max(x, 2), view.bounds.width - w - 2)
+        preview.frame = CGRect(x: x, y: max(f.minY - h + 4, 0), width: w, height: h)
+        view.bringSubviewToFront(preview)
+        preview.isHidden = false
+    }
+
+    @objc func keyCancel() { preview.isHidden = true }
+
+    func spaceKey() {
+        let bf = textDocumentProxy.documentContextBeforeInput ?? ""
+        // مسافتين ورا بعض = نقطة
+        if Date().timeIntervalSince(lastSpace) < 0.9, bf.hasSuffix(" "), let p = bf.dropLast().last, p.isLetter || p.isNumber {
+            textDocumentProxy.deleteBackward()
+            textDocumentProxy.insertText(". ")
+            lastSpace = .distantPast
+            return
+        }
+        // اختصارات النظام (استبدال النص في إعدادات الآيفون)
+        let w = currentWord()
+        if let full = lexShortcuts[w], !w.isEmpty {
+            for _ in 0..<w.count { textDocumentProxy.deleteBackward() }
+            textDocumentProxy.insertText(full)
+        } else { learnLastWord() }
+        textDocumentProxy.insertText(" ")
+        lastSpace = Date()
+    }
+
+    /// اسحب على المسافة يمين ويسار عشان تحرك المؤشر
+    @objc func spacePan(_ g: UIPanGestureRecognizer) {
+        switch g.state {
+        case .began: panX = 0
+        case .changed:
+            let dx = g.translation(in: view).x - panX
+            let step: CGFloat = 11
+            if abs(dx) >= step {
+                let n = Int(dx / step)
+                textDocumentProxy.adjustTextPosition(byCharacterOffset: arabic ? -n : n)
+                panX += CGFloat(n) * step
+                UIDevice.current.playInputClick()
+            }
+        default: updateSuggestions()
+        }
+    }
+
+    func refreshCase() {
+        guard !arabic, !symbols else { return }
+        for b in charButtons {
+            let t = b.title(for: .normal) ?? ""
+            UIView.performWithoutAnimation { b.setTitle(shift ? t.uppercased() : t.lowercased(), for: .normal); b.layoutIfNeeded() }
+        }
+        UIView.performWithoutAnimation { shiftButton?.setTitle(shift ? "⬆" : "⇧", for: .normal) }
+    }
+
+    /// حرف كبير تلقائي في بداية الجملة (إنجليزي)
+    func autoShift() {
+        guard mode == 0, !arabic, !symbols else { return }
+        let ac = textDocumentProxy.autocapitalizationType ?? .sentences
+        guard ac != UITextAutocapitalizationType.none else { return }
+        let bf = textDocumentProxy.documentContextBeforeInput ?? ""
+        let trimmed = bf.trimmingCharacters(in: .whitespaces)
+        let want = bf.isEmpty || bf.hasSuffix("\n") || ((bf.hasSuffix(" ")) && (trimmed.hasSuffix(".") || trimmed.hasSuffix("!") || trimmed.hasSuffix("?")))
+        if want && !shift { shift = true; autoShifted = true; refreshCase() }
+        else if !want && shift && autoShifted { shift = false; autoShifted = false; refreshCase() }
     }
 
     @objc func delDown() {
-        UIDevice.current.playInputClick()
+        tick()
         textDocumentProxy.deleteBackward()
+        delTicks = 0
         delTimer?.invalidate()
         delTimer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { [weak self] _ in
-            self?.delTimer = Timer.scheduledTimer(withTimeInterval: 0.07, repeats: true) { [weak self] _ in self?.textDocumentProxy.deleteBackward() }
+            self?.delTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
+                guard let self = self else { return }
+                self.delTicks += 1
+                if self.delTicks > 14 { self.deleteWord() } else { self.textDocumentProxy.deleteBackward() }
+            }
         }
     }
 
-    @objc func delUp() { delTimer?.invalidate(); delTimer = nil }
+    @objc func delUp() { delTimer?.invalidate(); delTimer = nil; if mode == 0 { autoShift(); updateSuggestions() } }
+
+    func deleteWord() {
+        let bf = textDocumentProxy.documentContextBeforeInput ?? ""
+        guard !bf.isEmpty else { return }
+        var n = 0
+        var seen = false
+        for c in bf.reversed() {
+            if c.isWhitespace || c.isPunctuation { if seen { break } } else { seen = true }
+            n += 1
+        }
+        for _ in 0..<max(n, 1) { textDocumentProxy.deleteBackward() }
+    }
+
+    // MARK: - الاقتراحات والأسماء
+
+    func loadLexicon() {
+        requestSupplementaryLexicon { [weak self] lex in
+            var names = Set<String>()
+            var cuts: [String: String] = [:]
+            for e in lex.entries {
+                if e.userInput == e.documentText { names.insert(e.documentText) }
+                else if !e.userInput.isEmpty { cuts[e.userInput] = e.documentText }
+            }
+            DispatchQueue.main.async {
+                self?.lexNames = names.sorted()
+                self?.lexShortcuts = cuts
+                if self?.mode == 10 { self?.rebuild() }
+            }
+        }
+    }
+
+    func currentWord() -> String {
+        let bf = textDocumentProxy.documentContextBeforeInput ?? ""
+        var w = ""
+        for c in bf.reversed() {
+            if c.isWhitespace || (c.isPunctuation && c != "'") || c.isSymbol { break }
+            w.insert(c, at: w.startIndex)
+        }
+        return w
+    }
+
+    var learned: [String: Int] { d.dictionary(forKey: "words") as? [String: Int] ?? [:] }
+
+    func learnLastWord() {
+        guard learnOn, !isSecure else { return }
+        let kt = textDocumentProxy.keyboardType ?? .default
+        guard kt != .emailAddress, kt != .URL, kt != .webSearch else { return }
+        let w = currentWord()
+        guard w.count >= 2, w.count <= 24, !w.contains(where: { $0.isNumber }) else { return }
+        var m = learned
+        m[w, default: 0] += 1
+        if m.count > 3000 {   // نخلي أكثر الكلمات استخدامًا بس
+            m = Dictionary(uniqueKeysWithValues: m.sorted { $0.value > $1.value }.prefix(2500).map { ($0.key, $0.value) })
+        }
+        d.set(m, forKey: "words")
+    }
+
+    func updateSuggestions() {
+        guard mode == 0, !sugButtons.isEmpty else { return }
+        var out: [String] = []
+        if sugOn && !isSecure && !symbols {
+            let w = currentWord()
+            let lw = w.lowercased()
+            if w.isEmpty {
+                out = arabic ? ["السلام عليكم", "إن شاء الله", "تمام"] : ["I", "Thanks", "OK"]
+            } else {
+                if let full = lexShortcuts[w] { out.append(full) }
+                out.append(w)
+                let names = lexNames.filter { $0.lowercased().hasPrefix(lw) && $0.count > w.count }.prefix(2)
+                out.append(contentsOf: names)
+                let mine = learned.filter { $0.key.lowercased().hasPrefix(lw) && $0.key.count > w.count }.sorted { $0.value > $1.value }.map { $0.key }.prefix(3)
+                out.append(contentsOf: mine)
+                let lang = arabic ? "ar" : "en_US"
+                if UITextChecker.availableLanguages.contains(lang) {
+                    let ns = w as NSString
+                    let comps = UITextChecker().completions(forPartialWordRange: NSRange(location: 0, length: ns.length), in: w, language: lang) ?? []
+                    out.append(contentsOf: comps.prefix(4))
+                }
+                if !arabic, shift || w.first?.isUppercase == true { out = out.map { $0.prefix(1).uppercased() + $0.dropFirst() } }
+            }
+        }
+        var seen = Set<String>()
+        suggestions = out.filter { seen.insert($0).inserted }.prefix(3).map { $0 }
+        for (i, b) in sugButtons.enumerated() {
+            let t = i < suggestions.count ? suggestions[i] : ""
+            UIView.performWithoutAnimation {
+                b.setTitle(i == 0 && !currentWord().isEmpty && t == currentWord() ? "«\(t)»" : t, for: .normal)
+                b.layoutIfNeeded()
+            }
+            b.isEnabled = !t.isEmpty
+        }
+    }
+
+    @objc func sugTap(_ b: UIButton) {
+        guard b.tag < suggestions.count else { return }
+        tick()
+        let s = suggestions[b.tag]
+        let w = currentWord()
+        for _ in 0..<w.count { textDocumentProxy.deleteBackward() }
+        textDocumentProxy.insertText(s + " ")
+        if learnOn && !isSecure && !s.contains(" ") && s.count >= 2 {
+            var m = learned; m[s, default: 0] += 1; d.set(m, forKey: "words")
+        }
+        autoShift()
+        updateSuggestions()
+    }
+
+    func namesPanel(_ body: UIStackView) {
+        let w = currentWord().lowercased()
+        let list = panel(body, w.isEmpty ? "👥 أسماء جهات الاتصال — اضغط للإدراج" : "👥 الأسماء اللي تبدأ بـ «\(currentWord())»")
+        let names = w.isEmpty ? lexNames : lexNames.filter { $0.lowercased().hasPrefix(w) }
+        if lexNames.isEmpty {
+            hint(list, "ما لقينا أسماء 🤔\nالكيبورد يقرأ أسماء جهات الاتصال من النظام بنفسه (بدون ما تطلع من جوالك). إذا ما طلعت، شغّل «السماح بالوصول الكامل» وافتح الكيبورد من جديد.")
+        } else if names.isEmpty {
+            hint(list, "ما فيه اسم يبدأ بهالحروف — امسح الحروف عشان تشوف الكل")
+        }
+        var row: UIStackView?
+        for (i, n) in names.prefix(300).enumerated() {
+            if i % 2 == 0 { row = hrow(38); list.addArrangedSubview(row!) }
+            action(row!, n) { [weak self] in
+                guard let self = self else { return }
+                let cw = self.currentWord()
+                if !cw.isEmpty, n.lowercased().hasPrefix(cw.lowercased()) { for _ in 0..<cw.count { self.textDocumentProxy.deleteBackward() } }
+                self.insert(n + " ")
+            }
+        }
+        if names.count % 2 == 1, let r = row { r.addArrangedSubview(UIView()) }
+        hint(list, "💡 اكتب أول حروف الاسم وافتح 👥 — أو اكتبها في الحروف وبيطلع الاسم في الاقتراحات فوق")
+    }
+
+    // MARK: - ردود سريعة
+
+    func quickPanel(_ body: UIStackView) {
+        let acts = hrow()
+        body.addArrangedSubview(acts)
+        action(acts, "➕ احفظ المكتوب كرد سريع") { [weak self] in guard let self = self, !self.isSecure else { return }; self.pushFront("phrases", self.fieldText(), max: 60); self.rebuild() }
+        let list = panel(body, "💬 ردود سريعة — اضغط للإدراج")
+        for (i, s) in arr("phrases").enumerated() {
+            item(list, "⭐ " + s, tap: { [weak self] in self?.insert(s) }, del: { [weak self] in self?.removeAt("phrases", i); self?.rebuild() })
+        }
+        for s in quickDefaults { item(list, s, tap: { [weak self] in self?.insert(s) }) }
+    }
+
+    // MARK: - الحاسبة
+
+    func calcPanel(_ body: UIStackView) {
+        let disp = UILabel()
+        disp.textColor = ink
+        disp.font = .monospacedDigitSystemFont(ofSize: 20, weight: .semibold)
+        disp.textAlignment = .left
+        disp.adjustsFontSizeToFitWidth = true
+        disp.minimumScaleFactor = 0.5
+        disp.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        body.addArrangedSubview(disp)
+        calcLabel = disp
+        let keysH = 236 * kh - 30 - 40
+        let rh = keysH / 5
+        let grid: [[String]] = [["C", "(", ")", "÷"], ["7", "8", "9", "×"], ["4", "5", "6", "−"], ["1", "2", "3", "+"], ["%", "0", ".", "⌫"]]
+        for r in grid {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.distribution = .fillEqually
+            row.spacing = 5
+            row.semanticContentAttribute = .forceLeftToRight
+            row.isLayoutMarginsRelativeArrangement = true
+            row.layoutMargins = UIEdgeInsets(top: 2, left: 2, bottom: 2, right: 2)
+            row.heightAnchor.constraint(equalToConstant: rh).isActive = true
+            for k in r {
+                let isOp = "÷×−+C()%⌫".contains(k)
+                let b = makeButton(k, size: 20 * min(fs, 1.15), bg: isOp ? fnBg : keyBg)
+                b.addAction(UIAction { [weak self] _ in self?.tick(); self?.calcKey(k) }, for: .touchUpInside)
+                row.addArrangedSubview(b)
+            }
+            body.addArrangedSubview(row)
+        }
+        let acts = hrow(36)
+        acts.isLayoutMarginsRelativeArrangement = true
+        acts.layoutMargins = UIEdgeInsets(top: 3, left: 2, bottom: 0, right: 2)
+        body.addArrangedSubview(acts)
+        action(acts, "= أدرج الناتج") { [weak self] in
+            guard let self = self, let v = Calc.eval(self.calcExpr) else { return }
+            self.insert(Calc.fmt(v))
+        }
+        action(acts, "أدرج العملية") { [weak self] in
+            guard let self = self, let v = Calc.eval(self.calcExpr) else { return }
+            self.insert(self.calcExpr + " = " + Calc.fmt(v))
+        }
+        action(acts, "+٥٪ ضريبة") { [weak self] in
+            guard let self = self, let v = Calc.eval(self.calcExpr) else { return }
+            self.calcExpr = Calc.fmt(v * 1.05); self.showCalc()
+        }
+        action(acts, "احسب المكتوب") { [weak self] in
+            guard let self = self else { return }
+            let w = self.lastExpression()
+            guard !w.isEmpty, Calc.eval(w) != nil else { self.calcLabel?.text = "اكتب عملية مثل 25×4 أول ✍️"; return }
+            self.calcExpr = w; self.showCalc()
+        }
+        showCalc()
+    }
+
+    /// آخر عملية حسابية مكتوبة في الخانة (مثلاً «السعر 12.5*3»)
+    func lastExpression() -> String {
+        let bf = Calc.normalize(textDocumentProxy.documentContextBeforeInput ?? "")
+        var out = ""
+        for c in bf.reversed() {
+            if "0123456789.+-×÷*/()% −".contains(c) { out.insert(c, at: out.startIndex) } else { break }
+        }
+        return out.trimmingCharacters(in: .whitespaces)
+    }
+
+    func calcKey(_ k: String) {
+        switch k {
+        case "C": calcExpr = ""
+        case "⌫": if !calcExpr.isEmpty { calcExpr.removeLast() }
+        default: calcExpr += k
+        }
+        showCalc()
+    }
+
+    func showCalc() {
+        if calcExpr.isEmpty { calcLabel?.text = "0"; return }
+        if let v = Calc.eval(calcExpr) { calcLabel?.text = calcExpr + "  =  " + Calc.fmt(v) } else { calcLabel?.text = calcExpr }
+    }
+
+    // MARK: - التاريخ
+
+    func datePanel(_ body: UIStackView) {
+        let list = panel(body, "📅 اضغط للإدراج")
+        let now = Date()
+        let arL = Locale(identifier: "ar_OM@numbers=latn")
+        let greg = Calendar(identifier: .gregorian)
+        let hijri = Calendar(identifier: .islamicUmmAlQura)
+        let posix = Locale(identifier: "en_US_POSIX")
+        let tomorrow = greg.date(byAdding: .day, value: 1, to: now) ?? now
+        func f(_ fmt: String, _ loc: Locale, _ cal: Calendar, _ date: Date) -> String {
+            let df = DateFormatter()
+            df.locale = loc
+            df.calendar = cal
+            df.timeZone = TimeZone.current
+            df.dateFormat = fmt
+            return df.string(from: date)
+        }
+        let g = f("EEEE d MMMM y", arL, greg, now) + "م"
+        let h = f("d MMMM y", arL, hijri, now) + " هـ"
+        let items: [String] = [
+            g,
+            h,
+            g + " — " + h,
+            f("dd/MM/yyyy", posix, greg, now),
+            f("h:mm a", arL, greg, now),
+            f("EEEE d MMMM y، h:mm a", arL, greg, now),
+            f("EEEE, d MMMM yyyy", Locale(identifier: "en_GB"), greg, now),
+            f("h:mm a", Locale(identifier: "en_US"), greg, now),
+            "بكرة: " + f("EEEE d MMMM y", arL, greg, tomorrow) + "م",
+            f("yyyy-MM-dd", posix, greg, now)]
+        for s in items { item(list, s, tap: { [weak self] in self?.insert(s) }) }
+        hint(list, "التاريخ الهجري حسب تقويم أم القرى، وممكن يختلف يوم عن التقويم الرسمي في عُمان.")
+    }
 
     // MARK: - أدوات اللوحات
 
@@ -510,7 +965,16 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     func themesPanel(_ body: UIStackView) {
-        let list = panel(body, "🎨 المظهر")
+        let list = panel(body, "🎨 المظهر والإعدادات")
+        let tg = hrow()
+        list.addArrangedSubview(tg)
+        action(tg, (sugOn ? "✅" : "⬜️") + " الاقتراحات") { [weak self] in guard let self = self else { return }; self.d.set(!self.sugOn, forKey: "suggest"); self.rebuild() }
+        action(tg, (learnOn ? "✅" : "⬜️") + " تعلّم كلماتي") { [weak self] in guard let self = self else { return }; self.d.set(!self.learnOn, forKey: "learn"); self.rebuild() }
+        action(tg, (hapticOn ? "✅" : "⬜️") + " اهتزاز") { [weak self] in guard let self = self else { return }; self.d.set(!self.hapticOn, forKey: "haptic"); self.rebuild() }
+        let tg2 = hrow()
+        list.addArrangedSubview(tg2)
+        action(tg2, "🧹 امسح الكلمات المتعلَّمة (\(learned.count))") { [weak self] in self?.d.removeObject(forKey: "words"); self?.rebuild() }
+        if !hasFullAccess { hint(list, "الاهتزاز يحتاج «السماح بالوصول الكامل» 🔓") }
         sizeRow(list, "🔠 حجم الخط", "fontSize")
         sizeRow(list, "📏 حجم الكيبورد", "kbHeight")
         hint(list, "الخلفيات")
@@ -575,6 +1039,101 @@ final class KeyboardViewController: UIInputViewController {
 }
 
 // MARK: - مساعدات
+
+/// عشان صوت النقر يشتغل (حسب إعداد «نقرات لوحة المفاتيح» في الآيفون)
+final class KBInputView: UIInputView, UIInputViewAudioFeedback {
+    var enableInputClicksWhenVisible: Bool { true }
+}
+
+/// صف حروف: اللمسة بين زرّين تروح لأقرب زر (كتابة أسلس وأخطاء أقل)
+final class KeyRow: UIStackView {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let v = super.hitTest(point, with: event)
+        if v != nil && v !== self { return v }
+        guard self.point(inside: point, with: event) else { return v }
+        var best: UIView?
+        var bd = CGFloat.greatestFiniteMagnitude
+        for s in arrangedSubviews where !s.isHidden {
+            let dx = abs(s.frame.midX - point.x)
+            if dx < bd { bd = dx; best = s }
+        }
+        return best ?? v
+    }
+}
+
+/// حاسبة بسيطة: + − × ÷ ( ) % والأرقام العربية
+enum Calc {
+    static func normalize(_ s: String) -> String {
+        var o = ""
+        for c in s {
+            if let v = c.unicodeScalars.first?.value, c.unicodeScalars.count == 1 {
+                if v >= 0x0660 && v <= 0x0669 { o.append(Character(Unicode.Scalar(v - 0x0660 + 48)!)); continue }
+                if v >= 0x06F0 && v <= 0x06F9 { o.append(Character(Unicode.Scalar(v - 0x06F0 + 48)!)); continue }
+            }
+            if c == "٫" { o.append("."); continue }
+            o.append(c)
+        }
+        return o
+    }
+
+    static func eval(_ input: String) -> Double? {
+        let s = Array(normalize(input).replacingOccurrences(of: " ", with: ""))
+        guard !s.isEmpty else { return nil }
+        var i = 0
+        func peek() -> Character? { i < s.count ? s[i] : nil }
+        func isAdd(_ c: Character) -> Bool { c == "+" }
+        func isSub(_ c: Character) -> Bool { c == "-" || c == "−" }
+        func isMul(_ c: Character) -> Bool { c == "×" || c == "*" || c == "x" }
+        func isDiv(_ c: Character) -> Bool { c == "÷" || c == "/" }
+        func number() -> Double? {
+            var t = ""
+            while let c = peek(), c.isASCII, c.isNumber || c == "." { t.append(c); i += 1 }
+            return Double(t)
+        }
+        func factor() -> Double? {
+            guard let c = peek() else { return nil }
+            var v: Double?
+            if isSub(c) { i += 1; return factor().map { -$0 } }
+            if c == "+" { i += 1; return factor() }
+            if c == "(" {
+                i += 1
+                v = expr()
+                if peek() == ")" { i += 1 }
+            } else { v = number() }
+            while let p = peek(), p == "%", let x = v { i += 1; v = x / 100 }
+            return v
+        }
+        func term() -> Double? {
+            guard var v = factor() else { return nil }
+            while let c = peek(), isMul(c) || isDiv(c) {
+                i += 1
+                guard let r = factor() else { return nil }
+                if isMul(c) { v *= r } else { if r == 0 { return nil }; v /= r }
+            }
+            return v
+        }
+        func expr() -> Double? {
+            guard var v = term() else { return nil }
+            while let c = peek(), isAdd(c) || isSub(c) {
+                i += 1
+                guard let r = term() else { return nil }
+                v = isAdd(c) ? v + r : v - r
+            }
+            return v
+        }
+        let v = expr()
+        return i == s.count ? v : nil
+    }
+
+    static func fmt(_ v: Double) -> String {
+        if v.isNaN || v.isInfinite { return "—" }
+        if abs(v - v.rounded()) < 1e-9 && abs(v) < 1e15 { return String(Int64(v.rounded())) }
+        var t = String(format: "%.6f", v)
+        while t.hasSuffix("0") { t.removeLast() }
+        if t.hasSuffix(".") { t.removeLast() }
+        return t
+    }
+}
 
 final class GradientButton: UIButton {
     private let g = CAGradientLayer()
