@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import StoreKit
 
 @main
 struct MagicKeyboardApp: App {
@@ -8,7 +9,70 @@ struct MagicKeyboardApp: App {
     }
 }
 
+/// شراء Pro لمرة وحدة (StoreKit 2). الكيبورد يقرأ نفس الشراء من حساب أبل.
+@MainActor
+final class Store: ObservableObject {
+    static let proID = "com.salemaljabri.magickeyboard.pro"
+    @Published var product: Product?
+    @Published var pro = false
+    @Published var busy = false
+    @Published var msg = ""
+    private var updates: Task<Void, Never>?
+
+    init() {
+        updates = Task { [weak self] in
+            for await r in Transaction.updates {
+                if case .verified(let t) = r { await t.finish() }
+                await self?.refresh()
+            }
+        }
+        Task { [weak self] in
+            await self?.load()
+            await self?.refresh()
+        }
+    }
+
+    func load() async {
+        do { product = try await Product.products(for: [Self.proID]).first } catch { product = nil }
+    }
+
+    func refresh() async {
+        var found = false
+        for await r in Transaction.currentEntitlements {
+            if case .verified(let t) = r, t.productID == Self.proID, t.revocationDate == nil { found = true }
+        }
+        pro = found
+    }
+
+    func buy() async {
+        if product == nil { await load() }
+        guard let p = product else { msg = "المتجر مو جاهز، جرّب بعد شوي"; return }
+        busy = true
+        defer { busy = false }
+        do {
+            let r = try await p.purchase()
+            switch r {
+            case .success(let v):
+                if case .verified(let t) = v { await t.finish(); pro = true; msg = "تم تفعيل Pro ⭐ شكرًا لك" }
+                else { msg = "ما قدرنا نتحقق من الشراء" }
+            case .pending: msg = "الدفع قيد المعالجة، بيتفعل Pro أول ما يكتمل"
+            case .userCancelled: msg = ""
+            @unknown default: msg = ""
+            }
+        } catch { msg = "ما تم الشراء، جرّب مرة ثانية" }
+    }
+
+    func restore() async {
+        busy = true
+        defer { busy = false }
+        try? await AppStore.sync()
+        await refresh()
+        msg = pro ? "تم استرجاع Pro ✅" : "ما لقينا شراء سابق لهالحساب"
+    }
+}
+
 struct ContentView: View {
+    @StateObject private var store = Store()
     @State private var test = ""
     let grad = LinearGradient(colors: [Color(red: 0.42, green: 0.07, blue: 0.8), Color(red: 0.15, green: 0.46, blue: 0.99)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
@@ -35,6 +99,32 @@ struct ContentView: View {
                             .background(LinearGradient(colors: [Color(red: 1, green: 0.82, blue: 0.4), Color(red: 1, green: 0.62, blue: 0.26)], startPoint: .leading, endPoint: .trailing))
                             .foregroundColor(Color(red: 0.17, green: 0.08, blue: 0.44)).cornerRadius(14)
                     }
+                }
+                card {
+                    Text("⭐ الكيبورد السحري Pro").font(.title3.bold())
+                    if store.pro {
+                        Text("Pro مفعّل ✅ شكرًا لدعمك 💜 كل المميزات مفتوحة.").foregroundColor(.white.opacity(0.85))
+                    } else {
+                        Text("افتح كل المميزات بشراء مرة وحدة، وتبقى لك للأبد:").foregroundColor(.white.opacity(0.85))
+                        Text("🎨 16 خلفية إضافية (العنابي، القهوة، اللبان، الجبل الأخضر، ليلة رمضان…)\n🌐 الترجمة لأكثر من 18 لغة\n✍️ الخطوط المزخرفة").foregroundColor(.white.opacity(0.8))
+                        Button {
+                            Task { await store.buy() }
+                        } label: {
+                            Text(store.busy ? "…" : "⭐ اشترِ Pro" + (store.product.map { " — " + $0.displayPrice } ?? ""))
+                                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
+                                .background(LinearGradient(colors: [Color(red: 1, green: 0.82, blue: 0.4), Color(red: 1, green: 0.62, blue: 0.26)], startPoint: .leading, endPoint: .trailing))
+                                .foregroundColor(Color(red: 0.17, green: 0.08, blue: 0.44)).cornerRadius(14)
+                        }
+                        .disabled(store.busy)
+                        Button {
+                            Task { await store.restore() }
+                        } label: {
+                            Text("استرجاع المشتريات").font(.subheadline.bold()).frame(maxWidth: .infinity).padding(.vertical, 10)
+                                .background(Color.white.opacity(0.12)).foregroundColor(.white).cornerRadius(12)
+                        }
+                        .disabled(store.busy)
+                    }
+                    if !store.msg.isEmpty { Text(store.msg).font(.footnote).foregroundColor(.white.opacity(0.85)) }
                 }
                 card {
                     Text("جرّبه هنا 👇").font(.title3.bold())

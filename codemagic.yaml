@@ -59,7 +59,10 @@ workflows:
           code = int(os.environ.get('BUILD_NUMBER', '1')) + 1
           s = re.sub(r'versionCode \d+', 'versionCode %d' % code, s)
           s = re.sub(r'applicationId "[^"]*"', 'applicationId "com.techlights.magickeyboard"', s)
-          s = re.sub(r'versionName "[^"]*"', 'versionName "1.1"', s)
+          s = re.sub(r'versionName "[^"]*"', 'versionName "1.2"', s)
+          if 'billingclient' not in s:
+              s = s.replace('dependencies {', 'dependencies {\n    implementation "com.android.billingclient:billing:7.1.1"', 1)
+          assert 'billingclient' in s, 'billing not added'
           if 'signingConfigs' not in s:
               s = s.replace('    buildTypes {', '''    signingConfigs {
                   release {

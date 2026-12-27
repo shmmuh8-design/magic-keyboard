@@ -51,6 +51,8 @@ textarea{min-height:90px;resize:vertical}
 .switch{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:#fff;color:#2b1470;font-weight:700;padding:10px 18px;border-radius:99px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
 .toast.on{opacity:1}
+.pro{border:1px solid rgba(255,211,92,.55);background:linear-gradient(135deg,rgba(255,211,92,.16),rgba(255,255,255,.06))}
+.th.lock{opacity:.55}
 .foot{text-align:center;color:var(--mute);font-size:13px;margin-top:10px}
 .foot a{color:var(--acc)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -66,6 +68,13 @@ textarea{min-height:90px;resize:vertical}
     <div class="step"><div class="num" id="s2">2</div><div><b>اختره كلوحة المفاتيح</b><small>من قائمة اختيار لوحة المفاتيح</small></div><button class="go" id="bPicker">اختيار</button></div>
     <div class="step"><div class="num" id="s3">3</div><div><b>جرّبه هنا 👇</b><small>اكتب أي شي</small></div></div>
     <textarea id="test" placeholder="اكتب هنا وجرّب الكيبورد…"></textarea>
+  </div>
+  <div class="card pro" id="proCard">
+    <h2>⭐ الكيبورد السحري Pro</h2>
+    <p id="proTxt">افتح كل المميزات بشراء مرة وحدة، وتبقى لك للأبد:</p>
+    <p>🎨 16 خلفية إضافية (العنابي، القهوة، اللبان، الجبل الأخضر، ليلة رمضان…)<br>🌐 الترجمة لأكثر من 18 لغة<br>✍️ الخطوط المزخرفة</p>
+    <button id="bBuy" style="width:100%;margin-top:6px">⭐ اشترِ Pro</button>
+    <button id="bRestore" style="width:100%;margin-top:8px;background:rgba(255,255,255,.12);color:#fff">استرجاع المشتريات</button>
   </div>
   <div class="card">
     <h2>الجديد في 1.1 ✨</h2>
@@ -119,6 +128,7 @@ textarea{min-height:90px;resize:vertical}
 <script>
 {
 // نفس ترتيب الخلفيات في MagicKeyboardService.java
+const FREE = 8; let PRO = false;
 const THEMES = [['#6A11CB','#2575FC',0,'بنفسجي سحري'],['#FF512F','#DD2476',0,'غروب'],['#00C6FF','#0072FF',0,'بحر'],['#11998E','#38EF7D',0,'نعناع'],['#F7971E','#FFD200',1,'ذهبي'],['#0F2027','#2C5364',0,'ليل'],['#EE9CA7','#FFDDE1',1,'وردي'],['#41295A','#2F0743',0,'فضاء'],['#FF9966','#FF5E62',0,'خوخي'],['#134E5E','#71B280',0,'زمرد'],['#C471F5','#FA71CD',0,'لافندر'],['#232526','#414345',0,'أسود'],['#5C0F1E','#9B1B30',0,'عنابي'],['#3B0D18','#7A2C3E',0,'عنابي ملكي'],['#3E2723','#8D6E63',0,'قهوة'],['#F5E6CA','#E8D3A8',1,'لبان'],['#C9A26B','#EED9B1',1,'رمل'],['#0B3D2E','#2E7D32',0,'الجبل الأخضر'],['#00838F','#4DD0E1',0,'فيروزي'],['#0F1C3F','#1E3A8A',0,'كحلي'],['#FF6F61','#FFA07A',0,'مرجاني'],['#BDC3C7','#ECF0F1',1,'فضي'],['#ECECEF','#D3D4D9',1,'أبيض'],['#1A1A40','#4B3B8F',0,'ليلة رمضان']];
 const SOCIAL = [['wa','🟢','واتساب','رقمك مع رمز الدولة 968…'],['ig','📸','إنستغرام','اسم المستخدم'],['x','✖️','إكس','اسم المستخدم'],['tt','🎵','تيك توك','اسم المستخدم'],['sc','👻','سناب شات','اسم المستخدم'],['fb','📘','فيسبوك','اسم الصفحة'],['yt','▶️','يوتيوب','اسم القناة'],['web','🌐','موقعي','example.com']];
 const $ = id => document.getElementById(id);
@@ -137,6 +147,7 @@ function show(p){
   window.scrollTo(0, 0);
 }
 window.mkOpen = p => p === 'contacts' ? (show('home'), contactsState(true)) : show(p);
+const _show = show; show = p => { if(p === 'pro'){ _show('home'); setTimeout(() => $('proCard').scrollIntoView({behavior:'smooth', block:'center'}), 120); return; } _show(p); };
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(b) show(b.dataset.p); });
 
 // التفعيل
@@ -157,14 +168,14 @@ async function renderThemes(){
   const cur = num(await get('theme'), 0), fs = num(await get('fontSize'), 1), kh = num(await get('kbHeight'), 1);
   const seg = (id, key, v) => { $(id).innerHTML = SCN.map((n, i) => `<button class="${i === v ? 'on' : ''}" data-k="${key}" data-v="${i}">${n}</button>`).join(''); };
   seg('segFont', 'fontSize', isNaN(fs) ? 1 : fs); seg('segKb', 'kbHeight', isNaN(kh) ? 1 : kh);
-  $('themes').innerHTML = THEMES.map((t, i) => `<div class="th${i === cur ? ' on' : ''}" data-i="${i}" style="background:linear-gradient(135deg,${t[0]},${t[1]});color:${t[2] ? '#222' : '#fff'}">${i === cur ? '✓ ' : ''}${t[3]}</div>`).join('');
-  const t = THEMES[cur], rows = [['ض','ص','ث','ق','ف','غ','ع','ه','خ','ح','ج'],['ش','س','ي','ب','ل','ا','ت','ن','م','ك','ط'],['ئ','ء','ؤ','ر','لا','ى','ة','و','ز','ظ','⌫']];
+  $('themes').innerHTML = THEMES.map((t, i) => { const lk = !PRO && i >= FREE; return `<div class="th${i === cur ? ' on' : ''}${lk ? ' lock' : ''}" data-i="${i}" style="background:linear-gradient(135deg,${t[0]},${t[1]});color:${t[2] ? '#222' : '#fff'}">${i === cur ? '✓ ' : ''}${lk ? '🔒 ' : ''}${t[3]}</div>`; }).join('');
+  const t = THEMES[(!PRO && cur >= FREE) ? 0 : cur], rows = [['ض','ص','ث','ق','ف','غ','ع','ه','خ','ح','ج'],['ش','س','ي','ب','ل','ا','ت','ن','م','ك','ط'],['ئ','ء','ؤ','ر','لا','ى','ة','و','ز','ظ','⌫']];
   $('kbPrev').style.background = `linear-gradient(135deg,${t[0]},${t[1]})`;
   $('kbPrev').style.color = t[2] ? '#222' : '#fff';
   $('kbPrev').innerHTML = '<div class="r" style="justify-content:space-around;font-size:18px"><span style="background:none">⌨️</span><span style="background:none">📋</span><span style="background:none">📝</span><span style="background:none">🌐</span><span style="background:none">🔗</span><span style="background:none">😊</span><span style="background:none">🎨</span></div>' + rows.map(r => '<div class="r">' + r.map(k => `<span style="height:${Math.round(34 * SC[isNaN(kh) ? 1 : kh])}px;font-size:${Math.round(15 * SC[isNaN(fs) ? 1 : fs])}px">${k}</span>`).join('') + '</div>').join('');
 }
 document.addEventListener('click', async e => { const b = e.target.closest('.seg button'); if(!b) return; await set(b.dataset.k, b.dataset.v); renderThemes(); toast('تم ✅'); });
-$('themes').addEventListener('click', async e => { const d = e.target.closest('.th'); if(!d) return; await set('theme', d.dataset.i); renderThemes(); toast('تغيّرت الخلفية ✨'); });
+$('themes').addEventListener('click', async e => { const d = e.target.closest('.th'); if(!d) return; if(!PRO && +d.dataset.i >= FREE){ show('pro'); toast('هالخلفية من مميزات Pro ⭐'); return; } await set('theme', d.dataset.i); renderThemes(); toast('تغيّرت الخلفية ✨'); });
 
 // الحسابات
 async function renderLinks(){
@@ -197,13 +208,31 @@ $('clipAuto').onclick = async () => { const on = (await get('clipAuto')) !== 'fa
 $('clearClips').onclick = async () => { await set('clips', '[]'); renderClips(); toast('انمسحت الحافظة'); };
 
 // فتح صفحة طلبها الكيبورد
+async function proState(){
+  if(!KB || !KB.proStatus){ $('bBuy').disabled = true; $('proTxt').textContent = 'الشراء متاح من تطبيق الأندرويد.'; return; }
+  try{
+    const r = await KB.proStatus();
+    PRO = !!r.pro;
+    if(PRO){ $('proTxt').textContent = 'Pro مفعّل ✅ شكرًا لدعمك 💜 كل المميزات مفتوحة.'; $('bBuy').style.display = 'none'; $('bRestore').style.display = 'none'; }
+    else { $('bBuy').style.display = ''; $('bRestore').style.display = ''; $('bBuy').textContent = '⭐ اشترِ Pro' + (r.price ? ' — ' + r.price : ''); }
+  }catch(e){}
+}
+$('bBuy').onclick = async () => { try{ await KB.buyPro(); }catch(e){ toast(e && e.message ? e.message : 'المتجر مو جاهز، جرّب بعد شوي'); } };
+$('bRestore').onclick = async () => { try{ await KB.restorePro(); toast('جاري الاسترجاع…'); }catch(e){} };
+if(KB && KB.addListener){ KB.addListener('pro', d => {
+  if(d.state === 'ok'){ toast('تم تفعيل Pro ⭐ شكرًا لك'); }
+  else if(d.state === 'pending'){ toast('الدفع قيد المعالجة، بيتفعل Pro أول ما يكتمل'); }
+  else if(d.state === 'none'){ /* ما فيه مشتريات */ }
+  else if(d.state === 'err'){ toast('ما تم الشراء، جرّب مرة ثانية'); }
+  PRO = !!d.pro || d.state === 'ok'; proState(); renderThemes && renderThemes();
+}); }
 async function contactsState(ask){
   if(!KB || !KB.contacts) return;
   try{ const r = await KB.contacts({ask: !!ask}); $('bContacts').textContent = r.granted ? 'مسموح ✅' : 'السماح'; $('s4').classList.toggle('ok', !!r.granted); }catch(e){}
 }
 $('bContacts').onclick = async () => { await contactsState(true); setTimeout(() => contactsState(false), 4000); };
 document.addEventListener('visibilitychange', () => { if(!document.hidden) contactsState(false); });
-(async () => { status(); contactsState(false); if(KB){ try{ const r = await KB.page(); if(r && r.page){ if(r.page === 'contacts'){ show('home'); contactsState(true); } else show(r.page); } }catch(e){} } })();
+(async () => { status(); contactsState(false); proState(); if(KB){ try{ const r = await KB.page(); if(r && r.page){ if(r.page === 'contacts'){ show('home'); contactsState(true); } else show(r.page); } }catch(e){} } })();
 }
 </script>
 </body>

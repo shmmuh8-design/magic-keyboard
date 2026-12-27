@@ -1,4 +1,5 @@
 import UIKit
+import StoreKit
 
 /// الكيبورد السحري — آيفون
 /// حروف عربي/إنجليزي مع اقتراحات وأسماء، حافظة، مفكرة، ردود سريعة، حاسبة، تاريخ، ترجمة، حساباتي، إيموجي، خطوط، خلفيات.
@@ -83,7 +84,14 @@ final class KeyboardViewController: UIInputViewController {
     let preview = UILabel()
     let haptic = UIImpactFeedbackGenerator(style: .light)
 
-    var theme: Int { min(max(d.integer(forKey: "theme"), 0), Self.themes.count - 1) }
+    static let proID = "com.salemaljabri.magickeyboard.pro"
+    static let freeThemes = 8   // أول 8 خلفيات مجانية، والباقي Pro
+    var pro: Bool { d.bool(forKey: "pro") }
+    func locked(_ m: Int) -> Bool { !pro && (m == 3 || m == 7) }
+    var theme: Int {
+        let i = min(max(d.integer(forKey: "theme"), 0), Self.themes.count - 1)
+        return (!pro && i >= Self.freeThemes) ? 0 : i
+    }
     var dark: Bool { Self.themes[theme].2 }
     var fs: CGFloat { Self.scales[min(max(d.object(forKey: "fontSize") as? Int ?? 1, 0), 3)] }
     var kh: CGFloat { Self.scales[min(max(d.object(forKey: "kbHeight") as? Int ?? 1, 0), 3)] }
@@ -133,6 +141,7 @@ final class KeyboardViewController: UIInputViewController {
         let kt = textDocumentProxy.keyboardType ?? .default
         if kt == .numberPad || kt == .phonePad || kt == .decimalPad || kt == .numbersAndPunctuation { symbols = true }
         if hasFullAccess && hapticOn { haptic.prepare() }
+        checkPro()
         rebuild()
         autoShift()
         updateSuggestions()
@@ -165,7 +174,9 @@ final class KeyboardViewController: UIInputViewController {
         body.axis = .vertical
         body.spacing = 0
         content.addArrangedSubview(body)
+        if locked(mode) { mode = 98 }
         switch mode {
+        case 98: proPanel(body)
         case 1: clipsPanel(body)
         case 2: notesPanel(body)
         case 3: translatePanel(body)
@@ -236,7 +247,7 @@ final class KeyboardViewController: UIInputViewController {
             back.addAction(UIAction { [weak self] _ in self?.tick(); self?.mode = 0; self?.rebuild() }, for: .touchUpInside)
             bar.addArrangedSubview(back)
             let t = UILabel()
-            t.text = tools.first(where: { $0.2 == mode }).map { $0.0 + " " + $0.1 } ?? "✨ الأدوات"
+            t.text = mode == 98 ? "⭐ Pro" : (tools.first(where: { $0.2 == mode }).map { $0.0 + " " + $0.1 } ?? "✨ الأدوات")
             t.textColor = ink
             t.font = .boldSystemFont(ofSize: 15)
             t.textAlignment = .right
@@ -256,11 +267,12 @@ final class KeyboardViewController: UIInputViewController {
             body.addArrangedSubview(row)
             for c in 0..<4 {
                 let t = tools[r * 4 + c]
-                let b = makeButton(t.0 + "\n" + t.1, size: 13, bg: dark ? UIColor(white: 1, alpha: 0.45) : UIColor(white: 1, alpha: 0.18), radius: 14)
+                let lk = locked(t.2)
+                let b = makeButton((lk ? "🔒" : t.0) + "\n" + t.1, size: 13, bg: dark ? UIColor(white: 1, alpha: 0.45) : UIColor(white: 1, alpha: 0.18), radius: 14)
                 b.titleLabel?.numberOfLines = 2
                 b.titleLabel?.textAlignment = .center
                 b.titleLabel?.font = .boldSystemFont(ofSize: 13 * min(fs, 1.15))
-                b.addAction(UIAction { [weak self] _ in self?.tick(); self?.mode = t.2; self?.rebuild() }, for: .touchUpInside)
+                b.addAction(UIAction { [weak self] _ in self?.tick(); self?.mode = lk ? 98 : t.2; self?.rebuild() }, for: .touchUpInside)
                 row.addArrangedSubview(b)
             }
         }
@@ -668,6 +680,32 @@ final class KeyboardViewController: UIInputViewController {
         if let v = Calc.eval(calcExpr) { calcLabel?.text = calcExpr + "  =  " + Calc.fmt(v) } else { calcLabel?.text = calcExpr }
     }
 
+    // MARK: - Pro
+
+    /// يتأكد من شراء Pro من حساب أبل (يشتري المستخدم من تطبيق الكيبورد السحري)
+    func checkPro() {
+        Task { [weak self] in
+            var found = false
+            for await r in Transaction.currentEntitlements {
+                if case .verified(let t) = r, t.productID == Self.proID, t.revocationDate == nil { found = true }
+            }
+            guard let self = self else { return }
+            let before = self.pro
+            if found { self.d.set(true, forKey: "pro") }
+            else if self.hasFullAccess { self.d.set(false, forKey: "pro") }
+            if before != self.pro { self.rebuild() }
+        }
+    }
+
+    func proPanel(_ body: UIStackView) {
+        let list = panel(body, "⭐ الكيبورد السحري Pro")
+        hint(list, "افتح كل المميزات بشراء مرة وحدة، وتبقى لك للأبد:\n\n🎨 16 خلفية إضافية (العنابي، القهوة، اللبان، الجبل الأخضر، ليلة رمضان…)\n🌐 الترجمة لأكثر من 18 لغة\n✍️ الخطوط المزخرفة\n\nللشراء: افتح تطبيق «الكيبورد السحري» واضغط «اشترِ Pro» ⭐\nوكل المميزات الحالية تظل مجانية 💜")
+        if !hasFullAccess { hint(list, "إذا اشتريت Pro وما انفتح هنا، فعّل «السماح بالوصول الكامل» 🔓") }
+        let r = hrow()
+        list.addArrangedSubview(r)
+        action(r, "🔄 اشتريت؟ حدّث") { [weak self] in self?.checkPro() }
+    }
+
     // MARK: - التاريخ
 
     func datePanel(_ body: UIStackView) {
@@ -994,13 +1032,19 @@ final class KeyboardViewController: UIInputViewController {
         for (i, t) in Self.themes.enumerated() {
             if i % 3 == 0 { row = hrow(48); list.addArrangedSubview(row!) }
             let b = GradientButton(c1: UIColor(hex: t.0), c2: UIColor(hex: t.1))
-            b.setTitle((i == theme ? "✓ " : "") + t.3, for: .normal)
+            let lk = !pro && i >= Self.freeThemes
+            b.setTitle((i == theme ? "✓ " : "") + (lk ? "🔒 " : "") + t.3, for: .normal)
+            if lk { b.alpha = 0.6 }
             b.setTitleColor(t.2 ? UIColor(white: 0.13, alpha: 1) : .white, for: .normal)
             b.titleLabel?.font = .boldSystemFont(ofSize: 14)
             b.layer.cornerRadius = 12
             b.clipsToBounds = true
             if i == theme { b.layer.borderWidth = 3; b.layer.borderColor = UIColor.white.cgColor }
-            b.addAction(UIAction { [weak self] _ in self?.d.set(i, forKey: "theme"); self?.rebuild() }, for: .touchUpInside)
+            b.addAction(UIAction { [weak self] _ in
+                guard let self = self else { return }
+                if lk { self.mode = 98 } else { self.d.set(i, forKey: "theme") }
+                self.rebuild()
+            }, for: .touchUpInside)
             row!.addArrangedSubview(b)
         }
     }

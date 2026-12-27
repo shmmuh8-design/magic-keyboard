@@ -71,6 +71,7 @@ public class MagicKeyboardService extends InputMethodService {
             {0xFF134E5E, 0xFF71B280, 0}, {0xFFC471F5, 0xFFFA71CD, 0}, {0xFF232526, 0xFF414345, 0},
             {0xFF5C0F1E, 0xFF9B1B30, 0}, {0xFF3B0D18, 0xFF7A2C3E, 0}, {0xFF3E2723, 0xFF8D6E63, 0}, {0xFFF5E6CA, 0xFFE8D3A8, 1}, {0xFFC9A26B, 0xFFEED9B1, 1}, {0xFF0B3D2E, 0xFF2E7D32, 0}, {0xFF00838F, 0xFF4DD0E1, 0}, {0xFF0F1C3F, 0xFF1E3A8A, 0}, {0xFFFF6F61, 0xFFFFA07A, 0}, {0xFFBDC3C7, 0xFFECF0F1, 1}, {0xFFECECEF, 0xFFD3D4D9, 1}, {0xFF1A1A40, 0xFF4B3B8F, 0}
     };
+    static final int FREE_THEMES = 8;   // أول 8 خلفيات مجانية، والباقي Pro
     static final String[] THEME_NAMES = {"بنفسجي سحري", "غروب", "بحر", "نعناع", "ذهبي", "ليل",
             "وردي", "فضاء", "خوخي", "زمرد", "لافندر", "أسود",
             "عنابي", "عنابي ملكي", "قهوة", "لبان", "رمل", "الجبل الأخضر", "فيروزي", "كحلي", "مرجاني", "فضي", "أبيض", "ليلة رمضان"};
@@ -143,6 +144,8 @@ public class MagicKeyboardService extends InputMethodService {
     static final float[] SCALES = {0.85f, 1f, 1.15f, 1.3f};
     static final String[] SCALE_NAMES = {"صغير", "وسط", "كبير", "كبير جدًا"};
     float fs() { return SCALES[Math.max(0, Math.min(3, sp.getInt("fontSize", 1)))]; }
+    boolean pro() { return sp.getBoolean("pro", false); }
+    boolean locked(int m) { return !pro() && (m == 3 || m == 7); }
     boolean learnOn() { return sp.getBoolean("learn", true); }
     boolean sugOn() { return sp.getBoolean("suggest", true); }
     boolean hapticOn() { return sp.getBoolean("haptic", true); }
@@ -214,6 +217,8 @@ public class MagicKeyboardService extends InputMethodService {
     void rebuild() {
         root.removeAllViews();
         int t = Math.max(0, Math.min(THEMES.length - 1, sp.getInt("theme", 0)));
+        if (!pro() && t >= FREE_THEMES) t = 0;
+        if (locked(mode)) mode = 98;
         dark = THEMES[t][2] == 1;
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{THEMES[t][0], THEMES[t][1]});
         root.setBackground(bg);
@@ -238,6 +243,7 @@ public class MagicKeyboardService extends InputMethodService {
         else if (mode == 10) namesPanel();
         else if (mode == 11) quickPanel();
         else if (mode == 99) toolsMenu();
+        else if (mode == 98) proPanel();
         if (mode == 0) updateSugs();
     }
 
@@ -295,7 +301,7 @@ public class MagicKeyboardService extends InputMethodService {
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(46), dp(40));
             bl.setMargins(dp(2), 0, dp(2), dp(4));
             bar.addView(back, bl);
-            String title = "✨ الأدوات";
+            String title = mode == 98 ? "⭐ Pro" : "✨ الأدوات";
             for (String[] t : TOOLS) if (Integer.parseInt(t[2]) == mode) title = t[0] + " " + t[1];
             TextView tl = new TextView(this);
             tl.setText(title);
@@ -316,12 +322,13 @@ public class MagicKeyboardService extends InputMethodService {
             body.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(rowH)));
             for (int c = 0; c < 4; c++) {
                 final String[] t = TOOLS[r * 4 + c];
-                TextView b = btn(t[0] + "\n" + t[1], 13 * Math.min(fs(), 1.15f), dark ? 0x66FFFFFF : 0x2EFFFFFF);
+                final boolean lk = locked(Integer.parseInt(t[2]));
+                TextView b = btn((lk ? "🔒" : t[0]) + "\n" + t[1], 13 * Math.min(fs(), 1.15f), dark ? 0x66FFFFFF : 0x2EFFFFFF);
                 b.setSingleLine(false);
                 b.setMaxLines(2);
                 b.setTypeface(Typeface.DEFAULT_BOLD);
                 b.setBackground(pill(dark ? 0x66FFFFFF : 0x2EFFFFFF, 14));
-                b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { tap(v); mode = Integer.parseInt(t[2]); rebuild(); } });
+                b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { tap(v); mode = lk ? 98 : Integer.parseInt(t[2]); rebuild(); } });
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
                 lp.setMargins(dp(4), dp(4), dp(4), dp(4));
                 row.addView(b, lp);
@@ -802,6 +809,14 @@ public class MagicKeyboardService extends InputMethodService {
         try { return new SimpleDateFormat(pattern, new ULocale(loc)).format(d); } catch (Exception e) { return ""; }
     }
 
+    void proPanel() {
+        LinearLayout list = panel("⭐ الكيبورد السحري Pro");
+        hint(list, "افتح كل المميزات بشراء مرة وحدة، وتبقى لك للأبد:\n\n🎨 16 خلفية إضافية (العنابي، القهوة، اللبان، الجبل الأخضر، ليلة رمضان…)\n🌐 الترجمة لأكثر من 18 لغة\n✍️ الخطوط المزخرفة\n\nوكل المميزات الحالية تظل مجانية 💜");
+        LinearLayout r = hrow();
+        list.addView(r);
+        action(r, "⭐ افتح Pro", new View.OnClickListener() { @Override public void onClick(View v) { openApp("pro"); } });
+    }
+
     void datePanel() {
         LinearLayout list = panel("📅 اضغط للإدراج");
         Date now = new Date(), tomorrow = new Date(now.getTime() + 86400000L);
@@ -1164,7 +1179,7 @@ public class MagicKeyboardService extends InputMethodService {
             if (i % 3 == 0) { row = hrow(); list.addView(row); }
             final int idx = i;
             TextView b = new TextView(this);
-            b.setText((i == cur ? "✓ " : "") + THEME_NAMES[i]);
+            b.setText((i == cur ? "✓ " : "") + (!pro() && i >= FREE_THEMES ? "🔒 " : "") + THEME_NAMES[i]);
             b.setTextColor(THEMES[i][2] == 1 ? 0xFF222222 : Color.WHITE);
             b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             b.setGravity(Gravity.CENTER);
@@ -1173,7 +1188,10 @@ public class MagicKeyboardService extends InputMethodService {
             if (i == cur) g.setStroke(dp(3), Color.WHITE);
             b.setBackground(g);
             b.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { sp.edit().putInt("theme", idx).apply(); rebuild(); }
+                @Override public void onClick(View v) {
+                    if (!pro() && idx >= FREE_THEMES) { mode = 98; rebuild(); return; }
+                    sp.edit().putInt("theme", idx).apply(); rebuild();
+                }
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(52), 1);
             lp.setMargins(dp(4), dp(4), dp(4), dp(4));
