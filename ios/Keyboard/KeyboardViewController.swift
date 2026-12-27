@@ -11,7 +11,19 @@ final class KeyboardViewController: UIInputViewController {
         (0x6A11CB, 0x2575FC, false, "بنفسجي سحري"), (0xFF512F, 0xDD2476, false, "غروب"), (0x00C6FF, 0x0072FF, false, "بحر"),
         (0x11998E, 0x38EF7D, false, "نعناع"), (0xF7971E, 0xFFD200, true, "ذهبي"), (0x0F2027, 0x2C5364, false, "ليل"),
         (0xEE9CA7, 0xFFDDE1, true, "وردي"), (0x41295A, 0x2F0743, false, "فضاء"), (0xFF9966, 0xFF5E62, false, "خوخي"),
-        (0x134E5E, 0x71B280, false, "زمرد"), (0xC471F5, 0xFA71CD, false, "لافندر"), (0x232526, 0x414345, false, "أسود")]
+        (0x134E5E, 0x71B280, false, "زمرد"), (0xC471F5, 0xFA71CD, false, "لافندر"), (0x232526, 0x414345, false, "أسود"),
+        (0x5C0F1E, 0x9B1B30, false, "عنابي"),
+        (0x3B0D18, 0x7A2C3E, false, "عنابي ملكي"),
+        (0x3E2723, 0x8D6E63, false, "قهوة"),
+        (0xF5E6CA, 0xE8D3A8, true, "لبان"),
+        (0xC9A26B, 0xEED9B1, true, "رمل"),
+        (0x0B3D2E, 0x2E7D32, false, "الجبل الأخضر"),
+        (0x00838F, 0x4DD0E1, false, "فيروزي"),
+        (0x0F1C3F, 0x1E3A8A, false, "كحلي"),
+        (0xFF6F61, 0xFFA07A, false, "مرجاني"),
+        (0xBDC3C7, 0xECF0F1, true, "فضي"),
+        (0xECECEF, 0xD3D4D9, true, "أبيض"),
+        (0x1A1A40, 0x4B3B8F, false, "ليلة رمضان")]
     static let scales: [CGFloat] = [0.85, 1, 1.15, 1.3]
     static let scaleNames = ["صغير", "وسط", "كبير", "كبير جدًا"]
 

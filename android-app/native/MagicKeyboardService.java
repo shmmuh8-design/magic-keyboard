@@ -68,10 +68,12 @@ public class MagicKeyboardService extends InputMethodService {
             {0xFF6A11CB, 0xFF2575FC, 0}, {0xFFFF512F, 0xFFDD2476, 0}, {0xFF00C6FF, 0xFF0072FF, 0},
             {0xFF11998E, 0xFF38EF7D, 0}, {0xFFF7971E, 0xFFFFD200, 1}, {0xFF0F2027, 0xFF2C5364, 0},
             {0xFFEE9CA7, 0xFFFFDDE1, 1}, {0xFF41295A, 0xFF2F0743, 0}, {0xFFFF9966, 0xFFFF5E62, 0},
-            {0xFF134E5E, 0xFF71B280, 0}, {0xFFC471F5, 0xFFFA71CD, 0}, {0xFF232526, 0xFF414345, 0}
+            {0xFF134E5E, 0xFF71B280, 0}, {0xFFC471F5, 0xFFFA71CD, 0}, {0xFF232526, 0xFF414345, 0},
+            {0xFF5C0F1E, 0xFF9B1B30, 0}, {0xFF3B0D18, 0xFF7A2C3E, 0}, {0xFF3E2723, 0xFF8D6E63, 0}, {0xFFF5E6CA, 0xFFE8D3A8, 1}, {0xFFC9A26B, 0xFFEED9B1, 1}, {0xFF0B3D2E, 0xFF2E7D32, 0}, {0xFF00838F, 0xFF4DD0E1, 0}, {0xFF0F1C3F, 0xFF1E3A8A, 0}, {0xFFFF6F61, 0xFFFFA07A, 0}, {0xFFBDC3C7, 0xFFECF0F1, 1}, {0xFFECECEF, 0xFFD3D4D9, 1}, {0xFF1A1A40, 0xFF4B3B8F, 0}
     };
     static final String[] THEME_NAMES = {"بنفسجي سحري", "غروب", "بحر", "نعناع", "ذهبي", "ليل",
-            "وردي", "فضاء", "خوخي", "زمرد", "لافندر", "أسود"};
+            "وردي", "فضاء", "خوخي", "زمرد", "لافندر", "أسود",
+            "عنابي", "عنابي ملكي", "قهوة", "لبان", "رمل", "الجبل الأخضر", "فيروزي", "كحلي", "مرجاني", "فضي", "أبيض", "ليلة رمضان"};
 
     static final String[][] AR = {
             {"ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"},
