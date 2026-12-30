@@ -158,13 +158,15 @@ workflows:
           mkdir -p build/ios/ipa
           xcodebuild -project MagicKeyboard.xcodeproj -scheme MagicKeyboard -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/MagicKeyboard.xcarchive archive 2>&1 \
-            | tee /tmp/archive.log | grep -E "error:|ARCHIVE|\*\*" || { tail -15 /tmp/archive.log; echo; echo "======== تقرير التوقيع ========"; cat /tmp/signing.txt; exit 1; }
+            | tee /tmp/archive.log | grep -E "error:|ARCHIVE|\*\*" || { echo "======== تقرير التوقيع ========"; cat /tmp/signing.txt; cp /tmp/archive.log build/archive-log.txt; echo; echo "======== 🔴 سبب الفشل (صوّر هذا) ========"; grep -nE "error:|Stack dump|While (type-checking|emitting|evaluating|silgen|SILGen|generating)|Please submit a bug|Segmentation|Abort trap|In file included" /tmp/archive.log | grep -v "^.*warning:" | head -25; exit 1; }
           xcodebuild -exportArchive -archivePath build/MagicKeyboard.xcarchive \
             -exportOptionsPlist ~/export_options.plist -exportPath build/ios/ipa 2>&1 | tail -30
           ls -la build/ios/ipa
     artifacts:
       - build/ios/ipa/*.ipa
       - ios/build/ios/ipa/*.ipa
+      - build/archive-log.txt
+      - ios/build/archive-log.txt
     publishing:
       app_store_connect:
         auth: integration
