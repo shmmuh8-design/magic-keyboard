@@ -4,12 +4,23 @@ import Speech
 import AVFoundation
 
 /// اللغات اللي نترجم لها الكلام العربي
-let voiceLangs: [(String, String, String)] = [
-    ("en", "English", "en-US"), ("ur", "اردو", "ur-PK"), ("hi", "हिन्दी", "hi-IN"), ("bn", "বাংলা", "bn-IN"),
-    ("fr", "Français", "fr-FR"), ("es", "Español", "es-ES"), ("de", "Deutsch", "de-DE"), ("tr", "Türkçe", "tr-TR"),
-    ("fa", "فارسی", "fa-IR"), ("ru", "Русский", "ru-RU"), ("zh-CN", "中文", "zh-CN"), ("it", "Italiano", "it-IT"),
-    ("pt", "Português", "pt-BR"), ("id", "Indonesia", "id-ID"), ("sw", "Kiswahili", "sw-KE"), ("ja", "日本語", "ja-JP"),
-    ("ko", "한국어", "ko-KR"), ("tl", "Filipino", "fil-PH"), ("ml", "മലയാളം", "ml-IN"), ("ta", "தமிழ்", "ta-IN")
+struct VLang: Identifiable {
+    let id: String     // رمز الترجمة
+    let name: String
+    let voice: String  // رمز الصوت للقراءة
+}
+
+let voiceLangs: [VLang] = [
+    VLang(id: "en", name: "English", voice: "en-US"), VLang(id: "ur", name: "اردو", voice: "ur-PK"),
+    VLang(id: "hi", name: "हिन्दी", voice: "hi-IN"), VLang(id: "bn", name: "বাংলা", voice: "bn-IN"),
+    VLang(id: "fr", name: "Français", voice: "fr-FR"), VLang(id: "es", name: "Español", voice: "es-ES"),
+    VLang(id: "de", name: "Deutsch", voice: "de-DE"), VLang(id: "tr", name: "Türkçe", voice: "tr-TR"),
+    VLang(id: "fa", name: "فارسی", voice: "fa-IR"), VLang(id: "ru", name: "Русский", voice: "ru-RU"),
+    VLang(id: "zh-CN", name: "中文", voice: "zh-CN"), VLang(id: "it", name: "Italiano", voice: "it-IT"),
+    VLang(id: "pt", name: "Português", voice: "pt-BR"), VLang(id: "id", name: "Indonesia", voice: "id-ID"),
+    VLang(id: "sw", name: "Kiswahili", voice: "sw-KE"), VLang(id: "ja", name: "日本語", voice: "ja-JP"),
+    VLang(id: "ko", name: "한국어", voice: "ko-KR"), VLang(id: "tl", name: "Filipino", voice: "fil-PH"),
+    VLang(id: "ml", name: "മലയാളം", voice: "ml-IN"), VLang(id: "ta", name: "தமிழ்", voice: "ta-IN")
 ]
 
 /// تسمع العربي ← تحوّله لنص ← تترجمه ← تحطه في الحافظة عشان الكيبورد يكتبه
@@ -143,7 +154,7 @@ final class VoiceTranslator: NSObject, ObservableObject {
         try? AVAudioSession.sharedInstance().setActive(true)
         synth.stopSpeaking(at: .immediate)
         let u = AVSpeechUtterance(string: result)
-        let code = voiceLangs.first { $0.0 == target }?.2 ?? "en-US"
+        let code = voiceLangs.first(where: { $0.id == target })?.voice ?? "en-US"
         u.voice = AVSpeechSynthesisVoice(language: code)
         synth.speak(u)
     }
@@ -161,6 +172,31 @@ struct VoiceView: View {
     }
     let gold = LinearGradient(colors: [Color(red: 1, green: 0.82, blue: 0.4), Color(red: 1, green: 0.62, blue: 0.26)], startPoint: .leading, endPoint: .trailing)
 
+    let purple = LinearGradient(colors: [Color(red: 0.42, green: 0.07, blue: 0.8), Color(red: 0.15, green: 0.46, blue: 0.99)], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+    @ViewBuilder var micCircle: some View {
+        if v.listening {
+            Circle().fill(Color.red).frame(width: 132, height: 132).shadow(color: Color.black.opacity(0.35), radius: 14, x: 0, y: 8)
+        } else {
+            Circle().fill(purple).frame(width: 132, height: 132).shadow(color: Color.black.opacity(0.35), radius: 14, x: 0, y: 8)
+        }
+    }
+
+    func langChip(_ l: VLang) -> some View {
+        let on = to == l.id
+        let label = (on ? "✓ " : "") + l.name
+        let bg: Color = on ? Color.white.opacity(0.85) : Color.white.opacity(0.12)
+        let fg: Color = on ? Color(red: 0.17, green: 0.08, blue: 0.44) : Color.white
+        return Button(action: {
+            to = l.id
+            UserDefaults.standard.set(l.id, forKey: "vlang")
+        }) {
+            Text(label).font(.subheadline.bold()).padding(.horizontal, 14).padding(.vertical, 8)
+                .background(bg).foregroundColor(fg).cornerRadius(12)
+        }
+        .disabled(v.listening)
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
@@ -172,72 +208,77 @@ struct VoiceView: View {
                 Text("تكلّم بالعربي، ونترجم كلامك للغة اللي تختارها، وتكتبه بالكيبورد في أي محادثة.")
                     .font(.subheadline).foregroundColor(.white.opacity(0.75)).frame(maxWidth: .infinity, alignment: .leading)
 
-                if !store.pro {
-                    VStack(spacing: 10) {
-                        Text("⭐ الترجمة الصوتية من مميزات Pro").font(.headline)
-                        Button { Task { await store.buy() } } label: {
-                            Text("⭐ اشترِ Pro" + (store.product.map { " — " + $0.displayPrice } ?? ""))
-                                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12).background(gold)
-                                .foregroundColor(Color(red: 0.17, green: 0.08, blue: 0.44)).cornerRadius(14)
-                        }
-                        if !store.msg.isEmpty { Text(store.msg).font(.footnote).foregroundColor(.white.opacity(0.85)) }
-                    }
-                    .padding(16).background(Color.white.opacity(0.08)).cornerRadius(20)
-                } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("ترجم إلى:").font(.subheadline.bold())
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(voiceLangs, id: \.0) { l in
-                                    Button { to = l.0; UserDefaults.standard.set(l.0, forKey: "vlang") } label: {
-                                        Text((to == l.0 ? "✓ " : "") + l.1).font(.subheadline.bold()).padding(.horizontal, 14).padding(.vertical, 8)
-                                            .background(to == l.0 ? Color.white.opacity(0.85) : Color.white.opacity(0.12))
-                                            .foregroundColor(to == l.0 ? Color(red: 0.17, green: 0.08, blue: 0.44) : .white).cornerRadius(12)
-                                    }
-                                    .disabled(v.listening)
-                                }
-                            }
-                        }
-                    }
-
-                    Button { v.toggle(to: to) } label: {
-                        ZStack {
-                            Circle().fill(v.listening ? AnyShapeStyle(Color.red) : AnyShapeStyle(LinearGradient(colors: [Color(red: 0.42, green: 0.07, blue: 0.8), Color(red: 0.15, green: 0.46, blue: 0.99)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-                                .frame(width: 132, height: 132).shadow(color: .black.opacity(0.35), radius: 14, y: 8)
-                            Text(v.listening ? "⏹" : "🎤").font(.system(size: 54))
-                        }
-                    }
-                    .disabled(v.busy)
-                    .padding(.vertical, 6)
-
-                    Text(v.status).font(.subheadline.bold()).multilineTextAlignment(.center).foregroundColor(.white.opacity(0.9))
-
-                    if !v.heard.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("🗣️ قلت:").font(.caption.bold()).foregroundColor(.white.opacity(0.7))
-                            Text(v.heard).font(.body)
-                        }
-                        .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.08)).cornerRadius(16)
-                    }
-                    if !v.result.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("🌍 الترجمة:").font(.caption.bold()).foregroundColor(.white.opacity(0.7))
-                            Text(v.result).font(.title3.bold()).textSelection(.enabled)
-                            HStack(spacing: 10) {
-                                Button { v.speak() } label: { Text("🔊 اسمعها").font(.subheadline.bold()).frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.white.opacity(0.14)).cornerRadius(12) }
-                                Button { v.copy(); v.status = "📋 انسخت ✅" } label: { Text("📋 نسخ").font(.subheadline.bold()).frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.white.opacity(0.14)).cornerRadius(12) }
-                            }
-                        }
-                        .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.12)).cornerRadius(16)
-                        Text("👈 ارجع للمحادثة من زر الرجوع فوق يسار الشاشة، وافتح 🌐 الترجمة في الكيبورد واضغط «📥 أدرج الترجمة»")
-                            .font(.footnote).foregroundColor(.white.opacity(0.7)).multilineTextAlignment(.center)
-                    }
-                }
+                if !store.pro { proCard } else { voiceSection }
             }
             .padding(18)
         }
         .foregroundColor(.white)
         .background(Color(red: 0.07, green: 0.04, blue: 0.18).ignoresSafeArea())
         .environment(\.layoutDirection, .rightToLeft)
+    }
+
+    var proCard: some View {
+        VStack(spacing: 10) {
+            Text("⭐ الترجمة الصوتية من مميزات Pro").font(.headline)
+            Button(action: { Task { await store.buy() } }) {
+                Text("⭐ اشترِ Pro" + (store.product.map { " — " + $0.displayPrice } ?? ""))
+                    .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12).background(gold)
+                    .foregroundColor(Color(red: 0.17, green: 0.08, blue: 0.44)).cornerRadius(14)
+            }
+            if !store.msg.isEmpty { Text(store.msg).font(.footnote).foregroundColor(Color.white.opacity(0.85)) }
+        }
+        .padding(16).background(Color.white.opacity(0.08)).cornerRadius(20)
+    }
+
+    var voiceSection: some View {
+        VStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("ترجم إلى:").font(.subheadline.bold())
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(voiceLangs) { l in langChip(l) }
+                    }
+                }
+            }
+            Button(action: { v.toggle(to: to) }) {
+                ZStack {
+                    micCircle
+                    Text(v.listening ? "⏹" : "🎤").font(.system(size: 54))
+                }
+            }
+            .disabled(v.busy)
+            .padding(.vertical, 6)
+            Text(v.status).font(.subheadline.bold()).multilineTextAlignment(.center).foregroundColor(Color.white.opacity(0.9))
+            if !v.heard.isEmpty { heardCard }
+            if !v.result.isEmpty { resultCard }
+        }
+    }
+
+    var heardCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("🗣️ قلت:").font(.caption.bold()).foregroundColor(Color.white.opacity(0.7))
+            Text(v.heard).font(.body)
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.08)).cornerRadius(16)
+    }
+
+    var resultCard: some View {
+        VStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("🌍 الترجمة:").font(.caption.bold()).foregroundColor(Color.white.opacity(0.7))
+                Text(v.result).font(.title3.bold()).textSelection(.enabled)
+                HStack(spacing: 10) {
+                    Button(action: { v.speak() }) {
+                        Text("🔊 اسمعها").font(.subheadline.bold()).frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.white.opacity(0.14)).cornerRadius(12)
+                    }
+                    Button(action: { v.copy(); v.status = "📋 انسخت ✅" }) {
+                        Text("📋 نسخ").font(.subheadline.bold()).frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.white.opacity(0.14)).cornerRadius(12)
+                    }
+                }
+            }
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.12)).cornerRadius(16)
+            Text("👈 ارجع للمحادثة من زر الرجوع فوق يسار الشاشة، وافتح 🌐 الترجمة في الكيبورد واضغط «📥 أدرج الترجمة»")
+                .font(.footnote).foregroundColor(Color.white.opacity(0.7)).multilineTextAlignment(.center)
+        }
     }
 }

@@ -160,7 +160,8 @@ struct ContentView: View {
             // الكيبورد يفتح التطبيق: magickb://voice?to=en
             guard url.scheme == "magickb", url.host == "voice" else { return }
             let to = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "to" }?.value
-            let code = (to.flatMap { t in voiceLangs.contains { $0.0 == t } ? t : nil }) ?? UserDefaults.standard.string(forKey: "vlang") ?? "en"
+            var code = UserDefaults.standard.string(forKey: "vlang") ?? "en"
+            if let t = to, voiceLangs.contains(where: { $0.id == t }) { code = t }
             voiceTo = VoiceTarget(code: code)
         }
         .sheet(item: $voiceTo) { t in VoiceView(store: store, to: t.code) }
