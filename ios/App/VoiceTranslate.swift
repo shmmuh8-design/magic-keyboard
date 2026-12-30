@@ -46,17 +46,22 @@ final class VoiceTranslator: NSObject, ObservableObject {
 
     func start(to: String) {
         target = to
-        SFSpeechRecognizer.requestAuthorization { st in
-            DispatchQueue.main.async {
-                guard st == .authorized else { self.status = "اسمح «بالتعرّف على الكلام» من الإعدادات 🔓"; return }
-                AVAudioSession.sharedInstance().requestRecordPermission { ok in
-                    DispatchQueue.main.async {
-                        guard ok else { self.status = "اسمح للمايكروفون من الإعدادات 🎤"; return }
-                        self.begin()
-                    }
-                }
-            }
+        SFSpeechRecognizer.requestAuthorization { [weak self] st in
+            let ok: Bool = st == .authorized
+            DispatchQueue.main.async { [weak self] in self?.afterSpeechAuth(ok) }
         }
+    }
+
+    private func afterSpeechAuth(_ ok: Bool) {
+        guard ok else { status = "اسمح «بالتعرّف على الكلام» من الإعدادات 🔓"; return }
+        AVAudioSession.sharedInstance().requestRecordPermission { [weak self] granted in
+            DispatchQueue.main.async { [weak self] in self?.afterMicAuth(granted) }
+        }
+    }
+
+    private func afterMicAuth(_ ok: Bool) {
+        guard ok else { status = "اسمح للمايكروفون من الإعدادات 🎤"; return }
+        begin()
     }
 
     private func begin() {
@@ -76,18 +81,23 @@ final class VoiceTranslator: NSObject, ObservableObject {
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in req.append(buffer) }
+        let tap: AVAudioNodeTapBlock = { buffer, _ in req.append(buffer) }
+        input.installTap(onBus: 0, bufferSize: 1024, format: format, block: tap)
         engine.prepare()
         do { try engine.start() } catch { status = "ما قدرنا نشغّل المايكروفون"; return }
         listening = true
         status = "🎙️ تكلّم الحين… واضغط ⏹ لما تخلص"
-        task = rec.recognitionTask(with: req) { [weak self] res, err in
-            DispatchQueue.main.async {
-                guard let self = self else { return }
-                if let res = res { self.heard = res.bestTranscription.formattedString }
-                if err != nil || (res?.isFinal ?? false) { self.finish() }
-            }
+        let onResult: (SFSpeechRecognitionResult?, Error?) -> Void = { [weak self] res, err in
+            let text: String? = res?.bestTranscription.formattedString
+            let isDone: Bool = err != nil || (res?.isFinal ?? false)
+            DispatchQueue.main.async { [weak self] in self?.update(text, isDone) }
         }
+        task = rec.recognitionTask(with: req, resultHandler: onResult)
+    }
+
+    private func update(_ text: String?, _ isDone: Bool) {
+        if let t = text { heard = t }
+        if isDone { finish() }
     }
 
     func stop() {
@@ -97,7 +107,9 @@ final class VoiceTranslator: NSObject, ObservableObject {
         listening = false
         status = "جاري الترجمة… ⏳"
         // لو ما وصلت النتيجة النهائية خلال ثانيتين نكمل بالموجود
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.finish() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            self?.finish()
+        }
     }
 
     private func finish() {
@@ -120,24 +132,38 @@ final class VoiceTranslator: NSObject, ObservableObject {
         var comps = URLComponents(string: "https://api.mymemory.translated.net/get")!
         comps.queryItems = [URLQueryItem(name: "q", value: String(text.prefix(480))), URLQueryItem(name: "langpair", value: "ar|" + target)]
         guard let url = comps.url else { busy = false; return }
-        URLSession.shared.dataTask(with: url) { [weak self] data, _, err in
-            var out: String?
-            var msg = "تأكد من الإنترنت وحاول مرة ثانية 📶"
-            if err == nil, let data = data,
-               let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let rd = j["responseData"] as? [String: Any], let t = rd["translatedText"] as? String {
-                if t.uppercased().contains("MYMEMORY WARNING") { msg = "وصلت حد الترجمة اليومي، جرّب بكرة 🙏" } else { out = t }
+        let handler: (Data?, URLResponse?, Error?) -> Void = { [weak self] data, _, err in
+            let parsed: (String?, String) = VoiceTranslator.parse(data, err)
+            DispatchQueue.main.async { [weak self] in
+                self?.done(parsed.0, parsed.1)
             }
-            DispatchQueue.main.async {
-                guard let self = self else { return }
-                self.busy = false
-                if let o = out, !o.isEmpty {
-                    self.result = o
-                    self.copy()
-                    self.status = "✅ جاهزة! ارجع للمحادثة، وافتح 🌐 في الكيبورد واضغط «📥 أدرج الترجمة»"
-                } else { self.status = msg }
-            }
-        }.resume()
+        }
+        let job: URLSessionDataTask = URLSession.shared.dataTask(with: url, completionHandler: handler)
+        job.resume()
+    }
+
+    /// يقرأ رد خدمة الترجمة: (الترجمة، رسالة الخطأ)
+    static func parse(_ data: Data?, _ err: Error?) -> (String?, String) {
+        let fail = "تأكد من الإنترنت وحاول مرة ثانية 📶"
+        if err != nil { return (nil, fail) }
+        guard let data = data else { return (nil, fail) }
+        guard let obj = try? JSONSerialization.jsonObject(with: data, options: []) else { return (nil, fail) }
+        guard let j = obj as? [String: Any] else { return (nil, fail) }
+        guard let rd = j["responseData"] as? [String: Any] else { return (nil, fail) }
+        guard let t = rd["translatedText"] as? String else { return (nil, fail) }
+        if t.uppercased().contains("MYMEMORY WARNING") { return (nil, "وصلت حد الترجمة اليومي، جرّب بكرة 🙏") }
+        return (t, "")
+    }
+
+    private func done(_ out: String?, _ msg: String) {
+        busy = false
+        if let o = out, !o.isEmpty {
+            result = o
+            copy()
+            status = "✅ جاهزة! ارجع للمحادثة، وافتح 🌐 في الكيبورد واضغط «📥 أدرج الترجمة»"
+        } else {
+            status = msg
+        }
     }
 
     /// نحط الترجمة في الحافظة (نص عادي + نوع خاص يعرفه الكيبورد)، وتنمسح بعد 10 دقائق
