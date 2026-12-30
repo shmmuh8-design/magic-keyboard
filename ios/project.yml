@@ -6,7 +6,7 @@ options:
   developmentLanguage: ar
 settings:
   base:
-    MARKETING_VERSION: "1.2"
+    MARKETING_VERSION: "1.3"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     SWIFT_VERSION: "5.0"
@@ -32,6 +32,11 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIRequiresFullScreen: true
         ITSAppUsesNonExemptEncryption: false
+        NSMicrophoneUsageDescription: يستخدم الكيبورد السحري المايكروفون للترجمة الصوتية فقط وأنت ضاغط زر 🎤، ولا يحفظ أي تسجيل.
+        NSSpeechRecognitionUsageDescription: يحوّل كلامك العربي إلى نص عشان يترجمه للغة اللي تختارها في الترجمة الصوتية.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.salemaljabri.magickeyboard
+            CFBundleURLSchemes: [magickb]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
     settings:

@@ -19,6 +19,12 @@ import android.inputmethodservice.InputMethodService;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -135,6 +141,10 @@ public class MagicKeyboardService extends InputMethodService {
     int delTicks = 0;
     String calcExpr = "";
     TextView status;
+    SpeechRecognizer sr;
+    TextToSpeech tts;
+    boolean listening = false;
+    String lastVoice, lastVoiceLang;
     int mode = 0; // 0 حروف، 1 حافظة، 2 مفكرة، 3 ترجمة، 4 تواصل، 5 مظهر، 6 إيموجي، 7 خطوط، 8 حاسبة، 9 تاريخ، 10 أسماء، 11 ردود، 99 الأدوات
     boolean arabic = true, symbols = false, shift = false, dark = false;
     String undoText = null;
@@ -168,7 +178,15 @@ public class MagicKeyboardService extends InputMethodService {
     @Override
     public void onDestroy() {
         try { cm.removePrimaryClipChangedListener(clipListener); } catch (Exception ignored) { }
+        try { if (sr != null) sr.destroy(); } catch (Exception ignored) { }
+        try { if (tts != null) tts.shutdown(); } catch (Exception ignored) { }
         super.onDestroy();
+    }
+
+    @Override
+    public void onFinishInputView(boolean finishing) {
+        super.onFinishInputView(finishing);
+        if (listening) { try { sr.cancel(); } catch (Exception ignored) { } listening = false; }
     }
 
     @Override
@@ -1047,11 +1065,17 @@ public class MagicKeyboardService extends InputMethodService {
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         status.setGravity(Gravity.CENTER);
         status.setPadding(dp(6), 0, dp(6), dp(4));
-        status.setText("اكتب رسالتك، اختر اللغة، واضغط «ترجم» 🌍");
+        status.setText(listening ? "🎙️ تكلّم الحين بالعربي…" : "اكتب واضغط «ترجم»، أو اضغط 🎤 وتكلّم بالعربي");
         LinearLayout acts = hrow();
         body.addView(acts);
-        action(acts, "🌍 ترجم النص المكتوب", new View.OnClickListener() {
+        action(acts, "🌍 ترجم المكتوب", new View.OnClickListener() {
             @Override public void onClick(View v) { tap(v); doTranslate(target); }
+        });
+        action(acts, listening ? "⏹ وقّف" : "🎤 تكلّم", new View.OnClickListener() {
+            @Override public void onClick(View v) { tap(v); toggleVoice(target); }
+        });
+        if (lastVoice != null) action(acts, "🔊 اسمع", new View.OnClickListener() {
+            @Override public void onClick(View v) { tap(v); speak(lastVoice, lastVoiceLang); }
         });
         TextView undo = action(acts, "↩️ تراجع", new View.OnClickListener() {
             @Override public void onClick(View v) { if (undoText != null) { replaceField(undoText); undoText = null; status.setText("رجّعنا النص الأصلي ✅"); } }
@@ -1068,6 +1092,110 @@ public class MagicKeyboardService extends InputMethodService {
             });
             if (code.equals(target)) b.setBackground(pill(dark ? 0x99FFFFFF : 0x66FFFFFF, 9));
         }
+    }
+
+    // ---------------- الترجمة الصوتية: تكلّم بالعربي ← نص ← ترجمة ← تنكتب ----------------
+    boolean hasMic() { return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
+
+    void say(String m) { if (status != null) status.setText(m); }
+
+    void toggleVoice(final String target) {
+        if (listening) { try { sr.stopListening(); } catch (Exception ignored) { } say("جاري الترجمة… ⏳"); return; }
+        if (isPassword()) { say("ما نترجم في خانات كلمات السر 🔒"); return; }
+        if (!hasMic()) { say("اسمح للمايكروفون في التطبيق أول 🎤"); openApp("mic"); return; }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { say("خدمة تحويل الكلام لنص مو متوفرة في جوالك (ثبّت تطبيق Google)"); return; }
+        try { if (sr != null) sr.destroy(); } catch (Exception ignored) { }
+        sr = SpeechRecognizer.createSpeechRecognizer(this);
+        sr.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle b) { say("🎙️ تكلّم الحين بالعربي…"); }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float v) { }
+            @Override public void onBufferReceived(byte[] b) { }
+            @Override public void onEndOfSpeech() { say("جاري الترجمة… ⏳"); }
+            @Override public void onError(int e) {
+                listening = false;
+                String m = "صار خطأ، جرّب مرة ثانية";
+                if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) m = "ما سمعتك 🙉 اضغط 🎤 وتكلّم";
+                else if (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) m = "تأكد من الإنترنت 📶";
+                else if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { m = "اسمح للمايكروفون في التطبيق 🎤"; openApp("mic"); }
+                if (mode == 3 && root != null) rebuild();
+                say(m);
+            }
+            @Override public void onResults(Bundle r) {
+                listening = false;
+                ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                String heard = (a == null || a.isEmpty()) ? "" : a.get(0).trim();
+                if (mode == 3 && root != null) rebuild();
+                if (heard.isEmpty()) { say("ما سمعتك 🙉 اضغط 🎤 وتكلّم"); return; }
+                voiceTranslate(heard, target);
+            }
+            @Override public void onPartialResults(Bundle r) {
+                ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (a != null && !a.isEmpty()) say("🎙️ " + a.get(0));
+            }
+            @Override public void onEvent(int t, Bundle b) { }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA");
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        try {
+            sr.startListening(i);
+            listening = true;
+            if (mode == 3 && root != null) rebuild();
+        } catch (Exception e) { listening = false; say("ما قدرنا نشغّل المايكروفون"); }
+    }
+
+    void voiceTranslate(final String heard, final String target) {
+        if ("ar".equals(target)) { insert(heard + " "); say("✅ انكتب كلامك"); return; }
+        say("🗣️ " + heard + " ← جاري الترجمة… ⏳");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String out = null, err = null;
+                try {
+                    String q = heard.length() > 480 ? heard.substring(0, 480) : heard;
+                    URL u = new URL("https://api.mymemory.translated.net/get?q=" + URLEncoder.encode(q, "UTF-8")
+                            + "&langpair=" + URLEncoder.encode("ar|" + target, "UTF-8"));
+                    HttpURLConnection c = (HttpURLConnection) u.openConnection();
+                    c.setConnectTimeout(8000);
+                    c.setReadTimeout(10000);
+                    BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = r.readLine()) != null) sb.append(line);
+                    r.close();
+                    JSONObject j = new JSONObject(sb.toString());
+                    out = j.getJSONObject("responseData").optString("translatedText", null);
+                    if (out != null && out.toUpperCase().contains("MYMEMORY WARNING")) { err = "وصلت حد الترجمة اليومي، جرّب بكرة 🙏"; out = null; }
+                } catch (Exception e) { err = "تأكد من الإنترنت وحاول مرة ثانية 📶"; }
+                final String fOut = out, fErr = err;
+                h.post(new Runnable() {
+                    @Override public void run() {
+                        if (fOut != null && !fOut.isEmpty()) {
+                            insert(fOut + " ");
+                            lastVoice = fOut; lastVoiceLang = target;
+                            if (mode == 3 && root != null) rebuild();
+                            say("✅ " + heard);
+                        } else say(fErr != null ? fErr : "ما قدرنا نترجم 😕");
+                    }
+                });
+            }
+        }).start();
+    }
+
+    void speak(final String text, final String lang) {
+        if (text == null) return;
+        if (tts == null) {
+            tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+                @Override public void onInit(int st) { if (st == TextToSpeech.SUCCESS) speak(text, lang); else say("القراءة الصوتية مو متوفرة في جوالك"); }
+            });
+            return;
+        }
+        String code = lang == null ? "en" : lang.replace("zh-CN", "zh");
+        int ok = tts.setLanguage(Locale.forLanguageTag(code));
+        if (ok == TextToSpeech.LANG_MISSING_DATA || ok == TextToSpeech.LANG_NOT_SUPPORTED) { say("ما فيه صوت لهاللغة في جوالك 🔇"); return; }
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "mk");
     }
 
     void doTranslate(final String target) {

@@ -65,6 +65,8 @@ final class KeyboardViewController: UIInputViewController {
     var arabic = true, symbols = false, shift = false
     var undoText: String?
     var statusLabel: UILabel?
+    var pendingVoice: String?
+    static let voiceType = "com.salemaljabri.magickb.voice"
     var heightC: NSLayoutConstraint?
     let gradient = CAGradientLayer()
     let content = UIStackView()
@@ -142,6 +144,7 @@ final class KeyboardViewController: UIInputViewController {
         if kt == .numberPad || kt == .phonePad || kt == .decimalPad || kt == .numbersAndPunctuation { symbols = true }
         if hasFullAccess && hapticOn { haptic.prepare() }
         checkPro()
+        pickVoiceResult()
         rebuild()
         autoShift()
         updateSuggestions()
@@ -905,14 +908,25 @@ final class KeyboardViewController: UIInputViewController {
         let target = d.string(forKey: "tlang") ?? "en"
         let acts = hrow()
         body.addArrangedSubview(acts)
-        action(acts, "🌍 ترجم النص المكتوب") { [weak self] in self?.doTranslate(target) }
+        if let pv = pendingVoice {
+            action(acts, "📥 أدرج الترجمة") { [weak self] in
+                guard let self = self else { return }
+                self.insert(pv); self.pendingVoice = nil
+                self.d.set(UIPasteboard.general.changeCount, forKey: "vcc")
+                self.rebuild(); self.statusLabel?.text = "انكتبت الترجمة ✅"
+            }
+        } else {
+            action(acts, "🌍 ترجم المكتوب") { [weak self] in self?.doTranslate(target) }
+        }
+        action(acts, "🎤 ترجمة صوتية") { [weak self] in self?.openVoice(target) }
         let u = action(acts, "↩️ تراجع") { [weak self] in
             guard let self = self, let o = self.undoText else { return }
             self.replaceField(o); self.undoText = nil; self.statusLabel?.text = "رجّعنا النص الأصلي ✅"
         }
         u.alpha = undoText == nil ? 0.5 : 1
         let st = UILabel()
-        st.text = hasFullAccess ? "اكتب رسالتك، اختر اللغة، واضغط «ترجم» 🌍" : "الترجمة تحتاج «السماح بالوصول الكامل» 🔓"
+        st.text = !hasFullAccess ? "الترجمة تحتاج «السماح بالوصول الكامل» 🔓"
+            : pendingVoice.map { "🎤 «" + String($0.prefix(60)) + "»" } ?? "اكتب واضغط «ترجم»، أو اضغط 🎤 وتكلّم بالعربي"
         st.textColor = ink
         st.font = .systemFont(ofSize: 13)
         st.textAlignment = .center
@@ -955,6 +969,48 @@ final class KeyboardViewController: UIInputViewController {
                 } else { self.statusLabel?.text = msg }
             }
         }.resume()
+    }
+
+    // MARK: - الترجمة الصوتية
+    // أبل ما تسمح للكيبورد يستخدم المايكروفون، فنفتح التطبيق يسمع ويترجم، ويرجع النص للكيبورد عن طريق الحافظة
+
+    func openVoice(_ target: String) {
+        guard hasFullAccess else { statusLabel?.text = "فعّل «السماح بالوصول الكامل» أول 🔓"; return }
+        guard let url = URL(string: "magickb://voice?to=" + target) else { return }
+        if !openURL(url) { statusLabel?.text = "افتح تطبيق «الكيبورد السحري» واضغط 🎤 ترجمة صوتية" }
+    }
+
+    /// فتح التطبيق من داخل الكيبورد (عن طريق UIApplication في سلسلة المستجيبين)
+    @discardableResult
+    func openURL(_ url: URL) -> Bool {
+        var r: UIResponder? = self
+        while let cur = r {
+            if let app = cur as? UIApplication {
+                let sel = NSSelectorFromString("openURL:options:completionHandler:")
+                if app.responds(to: sel), let imp = app.method(for: sel) {
+                    typealias Open = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, (@convention(block) (Bool) -> Void)?) -> Void
+                    let f = unsafeBitCast(imp, to: Open.self)
+                    f(app, sel, url as NSURL, NSDictionary(), nil)
+                    return true
+                }
+            }
+            r = cur.next
+        }
+        return false
+    }
+
+    /// لما نرجع من التطبيق: إذا فيه ترجمة صوتية جديدة في الحافظة نعرضها في لوحة الترجمة
+    func pickVoiceResult() {
+        guard hasFullAccess, pro else { return }
+        let pb = UIPasteboard.general
+        guard pb.changeCount != d.integer(forKey: "vcc"), pb.contains(pasteboardTypes: [Self.voiceType]) else { return }
+        var t: String?
+        if let data = pb.data(forPasteboardType: Self.voiceType) { t = String(data: data, encoding: .utf8) }
+        if t == nil { t = pb.string }
+        guard let text = t, !text.isEmpty else { return }
+        pendingVoice = text
+        d.set(pb.changeCount, forKey: "vcc")
+        mode = 3
     }
 
     // MARK: - حساباتي
