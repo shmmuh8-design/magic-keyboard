@@ -159,7 +159,7 @@ final class VoiceTranslator: NSObject, ObservableObject {
         busy = false
         if let o = out, !o.isEmpty {
             result = o
-            copy()
+            copyResult()
             status = "✅ جاهزة! ارجع للمحادثة، وافتح 🌐 في الكيبورد واضغط «📥 أدرج الترجمة»"
         } else {
             status = msg
@@ -167,7 +167,7 @@ final class VoiceTranslator: NSObject, ObservableObject {
     }
 
     /// نحط الترجمة في الحافظة (نص عادي + نوع خاص يعرفه الكيبورد)، وتنمسح بعد 10 دقائق
-    func copy() {
+    func copyResult() {
         guard !result.isEmpty else { return }
         let data = Data(result.utf8)
         UIPasteboard.general.setItems([["public.utf8-plain-text": result, Self.pbType: data]],
@@ -297,7 +297,7 @@ struct VoiceView: View {
                     Button(action: { v.speak() }) {
                         Text("🔊 اسمعها").font(.subheadline.bold()).frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.white.opacity(0.14)).cornerRadius(12)
                     }
-                    Button(action: { v.copy(); v.status = "📋 انسخت ✅" }) {
+                    Button(action: { v.copyResult(); v.status = "📋 انسخت ✅" }) {
                         Text("📋 نسخ").font(.subheadline.bold()).frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.white.opacity(0.14)).cornerRadius(12)
                     }
                 }
